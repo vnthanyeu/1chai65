@@ -1,0 +1,3191 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>1chai65 - Chill Music Player</title>
+  <style>
+    :root {
+      --neon-pink: #ff2e88;
+      --neon-cyan: #00f5d4;
+      --neon-purple: #9d4edd;
+      --bg-dark: #0b111e;
+      --card-bg: rgba(25, 32, 48, 0.76);
+      --text-main: #ffffff;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at 20% 30%, #241838 0%, #0b111e 60%, #070b14 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      color: var(--text-main);
+      overflow-x: hidden;
+      padding: 20px;
+    }
+
+    .player-container {
+      width: 100%;
+      max-width: 980px;
+      background: var(--card-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 28px;
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      padding: 34px;
+      gap: 34px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Cột trái */
+    .left-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-width: 0;
+    }
+
+    .top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      border: 2px solid var(--neon-pink);
+      box-shadow: 0 0 16px rgba(255, 46, 136, 0.6);
+      overflow: hidden;
+      cursor: pointer;
+      position: relative;
+      flex-shrink: 0;
+      background: #141a29;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .brand-logo:hover {
+      transform: scale(1.06);
+      box-shadow: 0 0 22px rgba(255, 46, 136, 0.85);
+    }
+
+    .brand-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .logo-fallback {
+      font-size: 11px;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 0 8px var(--neon-pink);
+      letter-spacing: 0.5px;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .upload-btn {
+      background: rgba(255, 46, 136, 0.14);
+      border: 1px solid rgba(255, 46, 136, 0.45);
+      color: #ff85b8;
+      padding: 6px 11px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .upload-btn:hover {
+      background: var(--neon-pink);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(255, 46, 136, 0.55);
+    }
+
+    .upload-btn.secondary {
+      background: rgba(0, 245, 212, 0.1);
+      border-color: rgba(0, 245, 212, 0.35);
+      color: #67e8f9;
+    }
+
+    .upload-btn.secondary:hover {
+      background: #0891b2;
+      color: #fff;
+      box-shadow: 0 0 14px rgba(0, 245, 212, 0.45);
+    }
+
+    /* Nút đang được chọn (online / offline) */
+    .upload-btn.active {
+      background: var(--neon-pink);
+      border-color: var(--neon-pink);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(255, 46, 136, 0.55);
+    }
+
+    .upload-btn.secondary.active {
+      background: #0891b2;
+      border-color: #00f5d4;
+      box-shadow: 0 0 14px rgba(0, 245, 212, 0.5);
+    }
+
+    .upload-btn.danger {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .upload-btn.danger:hover {
+      background: #dc2626;
+      color: #fff;
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.5);
+    }
+
+    .upload-btn[hidden] {
+      display: none;
+    }
+
+    /* Đĩa nhạc + Sóng nhạc vòng tròn */
+    .vinyl-wrapper {
+      position: relative;
+      width: 245px;
+      height: 245px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 8px 0;
+    }
+
+    #circleWaveCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .vinyl-disc {
+      width: 162px;
+      height: 162px;
+      border-radius: 50%;
+      background: repeating-radial-gradient(
+        #111 0,
+        #111 3px,
+        #1e1e24 4px,
+        #111 6px
+      );
+      border: 3px solid #2c3142;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.85);
+      animation: spin 12s linear infinite;
+      animation-play-state: paused;
+      z-index: 2;
+      transition: transform 0.08s ease-out;
+    }
+
+    .vinyl-disc.playing {
+      animation-play-state: running;
+    }
+
+    .vinyl-center {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #38bdf8 0%, #0284c7 65%, #0f172a 100%);
+      border: 5px solid #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .vinyl-hole {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #0b111e;
+    }
+
+    @keyframes spin {
+      100% { transform: rotate(360deg); }
+    }
+
+    /* Thông tin bài hát */
+    .song-info {
+      text-align: center;
+      margin-top: 2px;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .song-title-wrapper {
+      width: 100%;
+      overflow: hidden;
+      white-space: nowrap;
+      padding: 0 8px;
+      margin-bottom: 4px;
+    }
+
+    .song-title {
+      display: inline-block;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .song-title.marquee-active {
+      padding-left: 100%;
+      animation: titleScroll 12s linear infinite;
+    }
+
+    .song-title.marquee-active:hover {
+      animation-play-state: paused;
+    }
+
+    @keyframes titleScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+
+    .song-artist {
+      font-size: 13px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 12px;
+    }
+
+    /* 4 nút tròn đổi màu sóng nhạc */
+    .wave-color-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .color-dot-btn {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+      padding: 0;
+    }
+
+    .color-dot-btn:hover {
+      transform: scale(1.25);
+    }
+
+    .color-dot-btn.active {
+      transform: scale(1.3);
+      border-color: #ffffff;
+    }
+
+    .color-dot-btn[data-theme="pink"] {
+      background: #ff2e88;
+      box-shadow: 0 0 10px rgba(255, 46, 136, 0.75);
+    }
+
+    .color-dot-btn[data-theme="cyan"] {
+      background: #00f5d4;
+      box-shadow: 0 0 10px rgba(0, 245, 212, 0.75);
+    }
+
+    .color-dot-btn[data-theme="rainbow"] {
+      background: conic-gradient(#ff2e88, #facc15, #00f5d4, #a855f7, #ff2e88);
+      box-shadow: 0 0 10px rgba(168, 85, 247, 0.75);
+    }
+
+    .color-dot-btn[data-theme="white"] {
+      background: #ffffff;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.85);
+    }
+
+    /* Thanh tiến trình */
+    .progress-area {
+      width: 100%;
+      margin-top: 14px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 99px;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ff2e88, #f472b6);
+      border-radius: 99px;
+      position: relative;
+      transition: width 0.1s linear;
+    }
+
+    .progress-fill::after {
+      content: '';
+      position: absolute;
+      right: -6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 10px var(--neon-pink);
+    }
+
+    .time-stamps {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 7px;
+    }
+
+    /* Nút điều khiển */
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      margin-top: 12px;
+    }
+
+    .ctrl-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: 0.2s;
+      position: relative;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+    }
+
+    .ctrl-btn.mode-btn {
+      width: 34px;
+      height: 34px;
+      background: transparent;
+      color: var(--text-muted);
+    }
+
+    .ctrl-btn.mode-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+
+    .ctrl-btn.mode-btn.active {
+      color: var(--neon-pink);
+      background: rgba(255, 46, 136, 0.16);
+      box-shadow: 0 0 12px rgba(255, 46, 136, 0.4);
+    }
+
+    .repeat-badge {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      font-size: 8px;
+      font-weight: 800;
+      background: var(--neon-pink);
+      color: #fff;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+
+    .ctrl-btn.repeat-one .repeat-badge {
+      display: flex;
+    }
+
+    .play-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: none;
+      background: var(--neon-pink);
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 22px rgba(255, 46, 136, 0.7);
+      transition: transform 0.2s;
+    }
+
+    .play-btn:hover {
+      transform: scale(1.07);
+    }
+
+    .icon-svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+    }
+
+    .icon-stroke {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Cột phải: Playlist */
+    .right-panel {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .playlist-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 10px;
+    }
+
+    .playlist-header h2 {
+      font-size: 21px;
+      font-weight: 600;
+    }
+
+    .header-right-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mode-status {
+      font-size: 11px;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 4px 10px;
+      border-radius: 99px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      white-space: nowrap;
+    }
+
+    .playlist-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      color: var(--neon-pink);
+      margin-bottom: 8px;
+      padding: 0 10px;
+    }
+
+    .playlist-meta span:last-child {
+      color: var(--text-muted);
+    }
+
+    .song-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 365px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .song-list::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .song-list::-webkit-scrollbar-thumb {
+      background: rgba(255, 46, 136, 0.45);
+      border-radius: 99px;
+    }
+
+    .song-item {
+      display: flex;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.2s;
+      font-size: 13px;
+      min-width: 0;
+    }
+
+    .song-item:hover {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .song-item.active {
+      background: linear-gradient(90deg, rgba(255, 46, 136, 0.28) 0%, rgba(255, 46, 136, 0.05) 100%);
+      border-left: 3px solid var(--neon-pink);
+    }
+
+    .song-index {
+      width: 28px;
+      color: var(--text-muted);
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .song-item.active .song-index {
+      color: var(--neon-pink);
+      font-weight: bold;
+    }
+
+    .song-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      margin-right: 12px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: bold;
+      color: #fff;
+    }
+
+    /* Cắt gọn tên bài hát thành 1 dòng với dấu ... trong danh sách */
+    .song-name {
+      flex: 1;
+      min-width: 0;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .song-duration {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-left: 10px;
+      flex-shrink: 0;
+    }
+
+    .eq-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+    }
+
+    .eq-bars span {
+      width: 2px;
+      background: var(--neon-pink);
+      animation: eqBounce 0.6s ease-in-out infinite alternate;
+    }
+
+    .eq-bars span:nth-child(2) { animation-delay: 0.2s; }
+    .eq-bars span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes eqBounce {
+      0% { height: 3px; }
+      100% { height: 12px; }
+    }
+
+    /* Góc dưới bên phải */
+    .social-footer {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      flex-wrap: wrap;
+    }
+
+    .social-btn {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+      padding: 6px 11px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: 0.2s;
+    }
+
+    .social-btn:hover {
+      background: rgba(255, 46, 136, 0.22);
+      border-color: var(--neon-pink);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(255, 46, 136, 0.45);
+    }
+
+    .social-btn.fb:hover {
+      background: rgba(24, 119, 242, 0.25);
+      border-color: #3b82f6;
+      box-shadow: 0 0 12px rgba(59, 130, 246, 0.5);
+    }
+
+    .social-btn.tt:hover {
+      background: rgba(0, 245, 212, 0.2);
+      border-color: #00f5d4;
+      box-shadow: 0 0 12px rgba(0, 245, 212, 0.45);
+    }
+
+    .social-btn.zl:hover {
+      background: rgba(0, 104, 255, 0.25);
+      border-color: #38bdf8;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.5);
+    }
+
+    /* Thanh chạy chữ dưới cùng */
+    .bottom-ticker {
+      width: 100%;
+      max-width: 980px;
+      margin-top: 18px;
+      border-top: 1px solid rgba(255, 46, 136, 0.5);
+      padding-top: 8px;
+      overflow: hidden;
+      white-space: nowrap;
+      font-size: 13px;
+      color: #e2e8f0;
+    }
+
+    .ticker-text {
+      display: inline-block;
+      padding-left: 100%;
+      animation: marquee 18s linear infinite;
+    }
+
+    @keyframes marquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid var(--neon-pink);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 12px;
+      box-shadow: 0 0 20px rgba(255, 46, 136, 0.5);
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: 0.25s;
+      z-index: 999;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Ẩn hoàn toàn khung SoundCloud Widget nhưng vẫn giữ hoạt động ngầm */
+    .hidden-sc-widget {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: -1;
+      overflow: hidden;
+    }
+
+    @media (max-width: 768px) {
+      .player-container {
+        grid-template-columns: 1fr;
+        padding: 22px;
+      }
+      .social-footer {
+        justify-content: center;
+      }
+    }
+
+    .top-actions { width: 100%; justify-content: center; }
+
+    /* ===== Tối ưu hiển thị tự động vừa máy tính & điện thoại ===== */
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    * { -webkit-tap-highlight-color: transparent; }
+
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: clamp(10px, 2vh, 24px) clamp(10px, 2vw, 24px);
+      padding-left: max(clamp(10px, 2vw, 24px), env(safe-area-inset-left));
+      padding-right: max(clamp(10px, 2vw, 24px), env(safe-area-inset-right));
+      padding-bottom: max(clamp(10px, 2vh, 24px), env(safe-area-inset-bottom));
+    }
+
+    .player-container {
+      max-width: min(980px, 100%);
+      padding: clamp(18px, 3vh, 34px) clamp(18px, 2.6vw, 34px);
+      gap: clamp(18px, 2.6vw, 34px);
+    }
+
+    /* Đĩa than co giãn theo màn hình (giữ nguyên tỉ lệ) */
+    .vinyl-wrapper {
+      width: clamp(170px, 34vh, 245px);
+      height: auto;
+      aspect-ratio: 1 / 1;
+    }
+    .vinyl-disc { width: 66%; height: auto; aspect-ratio: 1 / 1; }
+    .vinyl-center { width: 35%; height: auto; aspect-ratio: 1 / 1; border-width: clamp(3px, 0.6vw, 5px); }
+
+    .song-title { font-size: clamp(15px, 2.2vh, 18px); }
+    .top-bar { flex-wrap: wrap; }
+    .song-list { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+    /* Máy tính: vừa khít 1 màn hình, danh sách bài hát tự cuộn */
+    @media (min-width: 769px) {
+      body { justify-content: center; }
+      .player-container {
+        max-height: calc(100vh - 80px);
+        max-height: calc(100dvh - 80px);
+        grid-template-rows: minmax(0, 1fr);
+        align-items: stretch;
+      }
+      .left-panel { min-height: 0; overflow-y: auto; scrollbar-width: none; }
+      .left-panel::-webkit-scrollbar { display: none; }
+      .right-panel { min-height: 0; display: flex; flex-direction: column; }
+      .right-panel > .social-footer { flex-shrink: 0; }
+      .song-list { flex: 1 1 auto; min-height: 0; max-height: none; }
+    }
+
+    /* Máy tính màn hình thấp (laptop nhỏ) */
+    @media (min-width: 769px) and (max-height: 700px) {
+      .player-container { padding: 16px 20px; gap: 20px; }
+      .vinyl-wrapper { width: clamp(140px, 30vh, 200px); margin: 2px 0; }
+      .wave-color-bar { margin-top: 6px; }
+      .progress-area { margin-top: 8px; }
+      .controls { margin-top: 8px; }
+      .bottom-ticker { margin-top: 10px; }
+    }
+
+    /* Điện thoại / máy tính bảng dọc: 1 cột, cuộn trang tự nhiên */
+    @media (max-width: 768px) {
+      body { justify-content: flex-start; padding-top: 12px; }
+      .player-container {
+        grid-template-columns: 1fr;
+        max-height: none;
+        padding: 18px 16px;
+        gap: 22px;
+        border-radius: 22px;
+      }
+      .left-panel { gap: 6px; }
+      .vinyl-wrapper { width: clamp(200px, 66vw, 280px); margin: 10px 0; }
+      .top-actions { flex: 1; }
+      .upload-btn { padding: 8px 12px; font-size: 12px; }
+      .controls { gap: 14px; margin-top: 14px; }
+      .ctrl-btn { width: 44px; height: 44px; }
+      .ctrl-btn.mode-btn { width: 40px; height: 40px; }
+      .play-btn { width: 60px; height: 60px; }
+      .progress-bar { height: 8px; }
+      .progress-area { margin-top: 18px; }
+      .color-dot-btn { width: 20px; height: 20px; }
+      .wave-color-bar { gap: 16px; margin-top: 12px; }
+      .song-list { max-height: min(46vh, 420px); min-height: 160px; }
+      .song-item { padding: 10px 12px; }
+      .social-footer { justify-content: center; }
+      .social-btn { padding: 8px 13px; font-size: 12px; }
+      .bottom-ticker { margin-top: 14px; font-size: 12px; }
+      .toast { left: 12px; right: 12px; bottom: max(14px, env(safe-area-inset-bottom)); text-align: center; }
+    }
+
+    /* Điện thoại nhỏ */
+    @media (max-width: 380px) {
+      .player-container { padding: 14px 12px; }
+      .playlist-header h2 { font-size: 18px; }
+      .controls { gap: 8px; }
+      .social-btn span { font-size: 11px; }
+    }
+
+    /* Điện thoại xoay ngang (màn hình thấp) */
+    @media (max-height: 480px) and (orientation: landscape) and (max-width: 1000px) {
+      .player-container { grid-template-columns: 1fr 1.2fr; max-height: none; }
+      .vinyl-wrapper { width: 150px; }
+      .song-list { max-height: 60vh; }
+    }
+  
+    /* ===== Khung Room Chat Online nằm bên trong trình phát nhạc ===== */
+    .right-chat-view {
+      display: none;
+      flex: 1 1 auto;
+      min-height: 240px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      background: #ffffff;
+    }
+    .right-panel.chat-mode .right-chat-view {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    .right-panel.chat-mode > .social-footer {
+      flex-shrink: 0;
+    }
+    .right-panel.chat-mode .playlist-meta,
+    .right-panel.chat-mode .song-list {
+      display: none;
+    }
+    @media (max-width: 768px) {
+      .right-chat-view {
+        flex: 0 0 auto;
+        height: 330px;
+        min-height: 240px;
+      }
+    }
+    /* --- Meebo Chat Room Scoped Styles (Synced with Music Player) --- */
+.chat-panel-wrapper {
+  --chat-accent: #ff2e88;
+  --chat-accent-2: #c084fc;
+  --chat-accent-soft: rgba(255, 46, 136, 0.16);
+  --chat-accent-border: rgba(255, 46, 136, 0.42);
+  --chat-accent-glow: rgba(255, 46, 136, 0.35);
+  --chat-header-bg: linear-gradient(135deg, #ff2e88 0%, #831843 100%);
+  --chat-btn-bg: linear-gradient(180deg, #ff2e88 0%, #db2777 100%);
+  --chat-btn-hover: #f43f8e;
+  --chat-link: #ff77b4;
+  --chat-surface: rgba(15, 21, 36, 0.94);
+  --chat-surface-2: rgba(22, 30, 50, 0.92);
+  --chat-surface-3: rgba(10, 15, 27, 0.9);
+  --chat-border: rgba(255, 255, 255, 0.12);
+  --chat-text: #f1f5f9;
+  --chat-muted: #94a3b8;
+
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+  font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+  font-size: 13px;
+  color: var(--chat-text);
+}
+
+.chat-panel-wrapper[data-chat-theme="cyan"] {
+  --chat-accent: #00f5d4;
+  --chat-accent-2: #38bdf8;
+  --chat-accent-soft: rgba(0, 245, 212, 0.15);
+  --chat-accent-border: rgba(0, 245, 212, 0.42);
+  --chat-accent-glow: rgba(0, 245, 212, 0.35);
+  --chat-header-bg: linear-gradient(135deg, #0284c7 0%, #0f766e 100%);
+  --chat-btn-bg: linear-gradient(180deg, #06b6d4 0%, #0284c7 100%);
+  --chat-btn-hover: #00d8bc;
+  --chat-link: #5eead4;
+}
+
+.chat-panel-wrapper[data-chat-theme="rainbow"] {
+  --chat-accent: #c084fc;
+  --chat-accent-2: #00f5d4;
+  --chat-accent-soft: rgba(168, 85, 247, 0.18);
+  --chat-accent-border: rgba(192, 132, 252, 0.48);
+  --chat-accent-glow: rgba(168, 85, 247, 0.4);
+  --chat-header-bg: linear-gradient(135deg, #ff2e88 0%, #7c3aed 52%, #0284c7 100%);
+  --chat-btn-bg: linear-gradient(135deg, #ff2e88 0%, #8b5cf6 55%, #06b6d4 100%);
+  --chat-btn-hover: #a855f7;
+  --chat-link: #d8b4fe;
+}
+
+.chat-panel-wrapper[data-chat-theme="white"] {
+  --chat-accent: #f8fafc;
+  --chat-accent-2: #cbd5e1;
+  --chat-accent-soft: rgba(248, 250, 252, 0.15);
+  --chat-accent-border: rgba(248, 250, 252, 0.38);
+  --chat-accent-glow: rgba(248, 250, 252, 0.28);
+  --chat-header-bg: linear-gradient(135deg, #334155 0%, #1e293b 100%);
+  --chat-btn-bg: linear-gradient(180deg, #475569 0%, #334155 100%);
+  --chat-btn-hover: #64748b;
+  --chat-link: #e2e8f0;
+}
+
+.chat-panel-wrapper * { box-sizing: border-box; }
+
+.right-chat-view {
+  border-color: var(--chat-accent-border);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5), 0 0 16px var(--chat-accent-soft);
+  background: var(--chat-surface);
+}
+
+.chat-panel-wrapper .app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--chat-surface);
+  color: var(--chat-text);
+}
+
+/* Header */
+.chat-panel-wrapper .header {
+  background: var(--chat-header-bg);
+  color: #ffffff;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: 1px solid var(--chat-accent-border);
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .header-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.chat-panel-wrapper .status-dot {
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 8px #4ade80;
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .room-title {
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-panel-wrapper .online-badge {
+  background: rgba(11, 17, 30, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .h-btn {
+  background: rgba(11, 17, 30, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: 0.2s;
+}
+.chat-panel-wrapper .h-btn:hover {
+  background: rgba(11, 17, 30, 0.55);
+  border-color: #ffffff;
+}
+
+/* Room Tabs */
+.chat-panel-wrapper .room-tabs {
+  display: flex;
+  background: var(--chat-surface-3);
+  border-bottom: 1px solid var(--chat-border);
+  padding: 5px 8px 0;
+  gap: 5px;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+.chat-panel-wrapper .room-tab {
+  padding: 5px 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--chat-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: 0.2s;
+}
+.chat-panel-wrapper .room-tab:hover {
+  color: var(--chat-text);
+  background: rgba(255, 255, 255, 0.09);
+}
+.chat-panel-wrapper .room-tab.active {
+  background: var(--chat-accent-soft);
+  color: var(--chat-accent);
+  border-color: var(--chat-accent-border);
+  box-shadow: inset 0 2px 0 var(--chat-accent);
+  position: relative;
+  top: 1px;
+}
+
+/* PM Banner */
+.chat-panel-wrapper .pm-banner {
+  display: none;
+  background: var(--chat-accent-soft);
+  border-bottom: 1px solid var(--chat-accent-border);
+  padding: 5px 10px;
+  font-size: 12px;
+  color: var(--chat-text);
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .pm-banner.active { display: flex; }
+.chat-panel-wrapper .pm-close {
+  background: var(--chat-btn-bg);
+  color: #ffffff;
+  border: none;
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Main Body */
+.chat-panel-wrapper .main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.chat-panel-wrapper .chat-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.chat-panel-wrapper .messages {
+  flex: 1;
+  padding: 10px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(11, 17, 30, 0.55);
+}
+.chat-panel-wrapper .messages::-webkit-scrollbar,
+.chat-panel-wrapper .users-list::-webkit-scrollbar,
+.chat-panel-wrapper .emoji-box::-webkit-scrollbar {
+  width: 5px;
+}
+.chat-panel-wrapper .messages::-webkit-scrollbar-thumb,
+.chat-panel-wrapper .users-list::-webkit-scrollbar-thumb,
+.chat-panel-wrapper .emoji-box::-webkit-scrollbar-thumb {
+  background: var(--chat-accent-border);
+  border-radius: 99px;
+}
+
+.chat-panel-wrapper .msg {
+  line-height: 1.45;
+  word-wrap: break-word;
+  font-size: 13px;
+  color: var(--chat-text);
+}
+.chat-panel-wrapper .msg.system {
+  color: var(--chat-muted);
+  font-style: italic;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 5px 8px;
+  border-radius: 6px;
+  border-left: 3px solid var(--chat-accent);
+}
+.chat-panel-wrapper .msg.buzz {
+  color: #fda4af;
+  font-weight: 700;
+  background: rgba(244, 63, 94, 0.14);
+  padding: 5px 8px;
+  border-radius: 6px;
+  border-left: 3px solid #f43f5e;
+}
+.chat-panel-wrapper .msg.pm {
+  background: var(--chat-accent-soft);
+  padding: 5px 8px;
+  border-radius: 6px;
+  border-left: 3px solid var(--chat-accent);
+}
+.chat-panel-wrapper .msg-time {
+  color: var(--chat-muted);
+  font-size: 10px;
+  margin-right: 4px;
+}
+.chat-panel-wrapper .msg-author {
+  font-weight: 700;
+  color: var(--chat-accent) !important;
+  cursor: pointer;
+}
+.chat-panel-wrapper .msg-author:hover { text-decoration: underline; }
+.chat-panel-wrapper .badge-admin {
+  background: #e11d48;
+  color: #fff;
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  margin-right: 3px;
+  vertical-align: middle;
+}
+.chat-panel-wrapper .badge-mod {
+  background: #059669;
+  color: #fff;
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  margin-right: 3px;
+  vertical-align: middle;
+}
+.chat-panel-wrapper .chat-img {
+  max-width: 180px;
+  max-height: 140px;
+  border-radius: 8px;
+  border: 1px solid var(--chat-accent-border);
+  margin-top: 4px;
+  display: block;
+  cursor: pointer;
+}
+
+/* Users Sidebar */
+.chat-panel-wrapper .users-sidebar {
+  width: 136px;
+  background: var(--chat-surface-2);
+  border-left: 1px solid var(--chat-border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .users-header {
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--chat-accent);
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid var(--chat-border);
+  display: flex;
+  justify-content: space-between;
+}
+.chat-panel-wrapper .users-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px;
+}
+.chat-panel-wrapper .user-item {
+  padding: 5px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--chat-text);
+  transition: 0.15s;
+}
+.chat-panel-wrapper .user-item:hover {
+  background: var(--chat-accent-soft);
+}
+.chat-panel-wrapper .user-avatar { font-size: 14px; flex-shrink: 0; }
+.chat-panel-wrapper .user-info { min-width: 0; flex: 1; }
+.chat-panel-wrapper .user-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-panel-wrapper .user-status {
+  font-size: 10px;
+  color: var(--chat-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Responsive compact sidebar */
+@media (max-width: 420px) {
+  .chat-panel-wrapper .users-sidebar {
+    position: absolute;
+    top: 0; right: 0; bottom: 0;
+    width: 170px;
+    z-index: 20;
+    background: #111827;
+    box-shadow: -4px 0 14px rgba(0, 0, 0, 0.55);
+    display: none;
+  }
+  .chat-panel-wrapper .users-sidebar.open { display: flex; }
+}
+
+/* Toolbar & Input */
+.chat-panel-wrapper .toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px;
+  background: var(--chat-surface-2);
+  border-top: 1px solid var(--chat-border);
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .t-btn {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 11px;
+  cursor: pointer;
+  color: var(--chat-text);
+  transition: 0.15s;
+}
+.chat-panel-wrapper .t-btn:hover {
+  background: var(--chat-accent-soft);
+  border-color: var(--chat-accent-border);
+  color: var(--chat-accent);
+}
+.chat-panel-wrapper .t-btn.active {
+  background: var(--chat-accent-soft);
+  border-color: var(--chat-accent);
+  color: var(--chat-accent);
+  font-weight: 700;
+}
+.chat-panel-wrapper .color-picker {
+  width: 22px; height: 21px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 5px;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+}
+.chat-panel-wrapper .sound-label {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--chat-muted);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.chat-panel-wrapper .sound-label input {
+  accent-color: var(--chat-accent);
+}
+
+/* Emoji Picker */
+.chat-panel-wrapper .emoji-box {
+  display: none;
+  background: var(--chat-surface-2);
+  border-top: 1px solid var(--chat-border);
+  padding: 6px;
+  gap: 4px;
+  flex-wrap: wrap;
+  max-height: 95px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .emoji-box.open { display: flex; }
+.chat-panel-wrapper .emoji-item {
+  cursor: pointer;
+  padding: 3px 5px;
+  border-radius: 5px;
+  font-size: 15px;
+}
+.chat-panel-wrapper .emoji-item:hover { background: var(--chat-accent-soft); }
+
+.chat-panel-wrapper .input-area {
+  display: flex;
+  padding: 7px;
+  gap: 6px;
+  background: var(--chat-surface-3);
+  border-top: 1px solid var(--chat-border);
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .chat-input {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--chat-text);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  transition: 0.2s;
+}
+.chat-panel-wrapper .chat-input::placeholder {
+  color: var(--chat-muted);
+}
+.chat-panel-wrapper .chat-input:focus {
+  border-color: var(--chat-accent);
+  box-shadow: 0 0 0 2px var(--chat-accent-soft);
+}
+.chat-panel-wrapper .send-btn {
+  background: var(--chat-btn-bg);
+  color: #ffffff;
+  border: 1px solid var(--chat-accent-border);
+  border-radius: 8px;
+  padding: 0 14px;
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+  box-shadow: 0 0 12px var(--chat-accent-soft);
+  transition: 0.2s;
+}
+.chat-panel-wrapper .send-btn:hover {
+  background: var(--chat-btn-hover);
+  box-shadow: 0 0 16px var(--chat-accent-glow);
+}
+
+/* Modals / Popovers synced with chat theme */
+.modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 11, 20, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 50;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.modal-backdrop.open { display: flex; }
+.modal {
+  background: #141c2f;
+  color: #f1f5f9;
+  border: 1px solid var(--chat-accent-border, rgba(255, 46, 136, 0.42));
+  border-radius: 12px;
+  width: 100%;
+  max-width: 310px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+.modal-head {
+  background: var(--chat-header-bg, linear-gradient(135deg, #ff2e88 0%, #831843 100%));
+  color: #fff;
+  padding: 9px 12px;
+  font-weight: 700;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.modal-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.modal-body label { font-size: 11px; font-weight: 600; color: #94a3b8; }
+.modal-body input, .modal-body select {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  font-size: 12px;
+  outline: none;
+}
+.modal-body input:focus, .modal-body select:focus {
+  border-color: var(--chat-accent, #ff2e88);
+}
+.modal-body select option {
+  background: #141c2f;
+  color: #ffffff;
+}
+.modal-foot {
+  padding: 8px 12px;
+  background: rgba(10, 15, 27, 0.75);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.modal-foot .t-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: #e2e8f0;
+  cursor: pointer;
+}
+.modal-foot .send-btn {
+  background: var(--chat-btn-bg, linear-gradient(180deg, #ff2e88 0%, #db2777 100%));
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.action-btn {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f1f5f9;
+  text-align: left;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  transition: 0.15s;
+}
+.action-btn:hover {
+  background: var(--chat-accent-soft, rgba(255, 46, 136, 0.16));
+  border-color: var(--chat-accent-border, rgba(255, 46, 136, 0.42));
+}
+.action-btn.danger {
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.4);
+  background: rgba(244, 63, 94, 0.12);
+}
+
+/* Buzz shake animation */
+@keyframes buzzShake {
+  0%, 100% { transform: translate(0, 0); }
+  15% { transform: translate(-6px, -4px); }
+  30% { transform: translate(6px, 4px); }
+  45% { transform: translate(-6px, 4px); }
+  60% { transform: translate(6px, -4px); }
+  75% { transform: translate(-4px, 2px); }
+}
+.shake { animation: buzzShake 0.45s ease-in-out; }
+
+</style>
+</head>
+<body>
+
+  <!-- Khung SoundCloud chạy ngầm -->
+  <iframe
+    id="sc-widget"
+    class="hidden-sc-widget"
+    width="100%"
+    height="450"
+    scrolling="no"
+    frameborder="no"
+    allow="autoplay"
+    src="https://w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2F1chai65%2Fsets%2Ftet-nhac%3Fsi%3Da85e5ae706b94eb8a31b3eda83d87038%26utm_source%3Dclipboard%26utm_medium%3Dtext%26utm_campaign%3Dsocial_sharing&auto_play=false&hide_related=true&show_comments=false&show_user=false&show_reposts=false&visual=false">
+  </iframe>
+
+  <div class="player-container">
+    <!-- Cột trái -->
+    <div class="left-panel">
+      <div class="top-bar">
+        <div class="top-actions">
+          <button type="button" class="upload-btn active" id="onlineBtn" title="Nghe nhạc từ SoundCloud (cần mạng)">
+            <span>Nhạc online</span>
+          </button>
+
+          <button type="button" class="upload-btn secondary" id="offlineBtn" title="Chọn nhạc có sẵn trong máy (không cần mạng)">
+            <span id="offlineBtnText">Nhạc offline</span>
+          </button>
+
+          <button type="button" class="upload-btn secondary" id="roomChatBtn" title="Mở Chat online ngay trong trình phát nhạc">
+            <span>Chat online</span>
+          </button>
+          <input type="file" id="offlineInput" accept="audio/*" multiple hidden />
+
+          <button type="button" class="upload-btn danger" id="clearOfflineBtn" title="Xóa toàn bộ nhạc offline đã lưu trong trình duyệt" hidden>
+            <span>Xóa nhạc đã lưu</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Đĩa than + Sóng nhạc vòng tròn mềm mại -->
+      <div class="vinyl-wrapper">
+        <canvas id="circleWaveCanvas" width="490" height="490"></canvas>
+        <div class="vinyl-disc" id="vinylDisc">
+          <div class="vinyl-center">
+            <div class="vinyl-hole"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="song-info">
+        <div class="song-title-wrapper" id="titleWrapper">
+          <div class="song-title" id="currentTitle">ĐANG TẢI PLAYLIST...</div>
+        </div>
+        <div class="song-artist" id="currentArtist"></div>
+      </div>
+
+      <!-- 4 nút tròn đổi màu sóng nhạc -->
+      <div class="wave-color-bar" id="waveColorBar">
+        <button class="color-dot-btn active" data-theme="pink" aria-label="Hồng Neon"></button>
+        <button class="color-dot-btn" data-theme="cyan" aria-label="Xanh Cyan"></button>
+        <button class="color-dot-btn" data-theme="rainbow" aria-label="Cầu vồng"></button>
+        <button class="color-dot-btn" data-theme="white" aria-label="Trắng sáng"></button>
+      </div>
+
+      <div class="progress-area">
+        <div class="progress-bar" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="time-stamps">
+          <span id="currentTime">00:00</span>
+          <span id="totalTime">00:00</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="ctrl-btn mode-btn" id="shuffleBtn" title="Phát ngẫu nhiên (Shuffle)">
+          <svg class="icon-stroke" viewBox="0 0 24 24">
+            <polyline points="16 3 21 3 21 8"></polyline>
+            <line x1="4" y1="20" x2="21" y2="3"></line>
+            <polyline points="21 16 21 21 16 21"></polyline>
+            <line x1="15" y1="15" x2="21" y2="21"></line>
+            <line x1="4" y1="4" x2="9" y2="9"></line>
+          </svg>
+        </button>
+
+        <button class="ctrl-btn" id="prevBtn" title="Bài trước">
+          <svg class="icon-svg" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </button>
+
+        <button class="play-btn" id="playBtn" title="Phát / Tạm dừng">
+          <svg class="icon-svg" id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+
+        <button class="ctrl-btn" id="nextBtn" title="Bài tiếp theo">
+          <svg class="icon-svg" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+
+        <button class="ctrl-btn mode-btn" id="repeatBtn" title="Lặp lại (Tắt / Tất cả / 1 bài)">
+          <svg class="icon-stroke" viewBox="0 0 24 24">
+            <polyline points="17 1 21 5 17 9"></polyline>
+            <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+            <polyline points="7 23 3 19 7 15"></polyline>
+            <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+          </svg>
+          <span class="repeat-badge">1</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Cột phải -->
+    <div class="right-panel">
+      <div class="playlist-header">
+        <h2>Now Playing</h2>
+        <div class="header-right-tools">
+          <span class="mode-status" id="modeStatus">Tuần tự</span>
+        </div>
+      </div>
+
+      <div class="playlist-meta">
+        <span>PLAYLIST</span>
+        <span id="trackCounter">0 / 0</span>
+      </div>
+
+      <ul class="song-list" id="songList">
+        <li class="song-item" style="justify-content:center; color: var(--text-muted);">
+          Đang kết nối danh sách nhạc từ SoundCloud...
+        </li>
+      </ul>
+
+      <!-- Khung Room Chat Online nằm bên trong trình phát nhạc -->
+      <div class="right-chat-view" id="rightChatView">
+        <div class="chat-panel-wrapper" id="chatPanelWrapper" data-chat-theme="pink">
+      <div class="app" id="appRoot">
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <span class="status-dot"></span>
+      <span class="room-title" id="currentRoomTitle">Quán Trà Chanh</span>
+      <span class="online-badge" id="onlineCount">1 online</span>
+    </div>
+    <div class="header-actions">
+      <button class="h-btn" id="btnProfile" title="Đổi tên & trạng thái">👤 <span id="myNameLabel">Khách</span></button>
+      <button class="h-btn" id="btnToggleUsers" title="Danh sách thành viên">👥</button>
+      <button class="h-btn" id="btnClear" title="Xóa khung chat">🗑</button>
+    </div>
+  </div>
+
+  <!-- Room Tabs -->
+  <div class="room-tabs" id="roomTabs">
+    <div class="room-tab active" data-room="tra-chanh">🍋 Trà Chanh</div>
+    <div class="room-tab" data-room="chill-music">🎧 Chill & Nhạc</div>
+    <div class="room-tab" data-room="yahoo-360">✨ Yahoo! 360°</div>
+  </div>
+
+  <!-- PM Banner -->
+  <div class="pm-banner" id="pmBanner">
+    <span>🔒 Nhắn riêng tới: <strong id="pmTargetName"></strong></span>
+    <button class="pm-close" id="btnExitPm">Thoát</button>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="chat-col">
+      <div class="messages" id="messages"></div>
+
+      <!-- Emoji Picker -->
+      <div class="emoji-box" id="emojiBox"></div>
+
+      <!-- Formatting Toolbar -->
+      <div class="toolbar">
+        <button class="t-btn" id="btnBold" title="In đậm"><b>B</b></button>
+        <button class="t-btn" id="btnItalic" title="In nghiêng"><i>I</i></button>
+        <button class="t-btn" id="btnUnderline" title="Gạch chân"><u>U</u></button>
+        <input type="color" class="color-picker" id="colorPicker" value="#1e293b" title="Màu chữ">
+        <button class="t-btn" id="btnEmoji" title="Mặt cười">😊</button>
+        <button class="t-btn" id="btnImg" title="Gửi ảnh qua link">🖼</button>
+        <button class="t-btn" id="btnBuzz" title="Rung màn hình">🔔 BUZZ!</button>
+        <label class="sound-label">
+          <input type="checkbox" id="chkSound" checked> Âm
+        </label>
+      </div>
+
+      <!-- Input -->
+      <div class="input-area">
+        <input type="text" class="chat-input" id="msgInput" placeholder="Nhập tin nhắn..." maxlength="400" autocomplete="off">
+        <button class="send-btn" id="btnSend">Gửi</button>
+      </div>
+    </div>
+
+    <!-- Users Sidebar -->
+    <div class="users-sidebar" id="usersSidebar">
+      <div class="users-header">
+        <span>THÀNH VIÊN</span>
+        <span id="sidebarCount">1</span>
+      </div>
+      <div class="users-list" id="usersList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Profile Modal -->
+<div class="modal-backdrop" id="profileModal">
+  <div class="modal">
+    <div class="modal-head">
+      <span>👤 Hồ sơ Meebo</span>
+      <span style="cursor:pointer" onclick="closeModal('profileModal')">✕</span>
+    </div>
+    <div class="modal-body">
+      <label>Biệt danh của bạn</label>
+      <input type="text" id="inpNick" maxlength="20" placeholder="Nhập biệt danh...">
+      <label>Dòng trạng thái (Status)</label>
+      <input type="text" id="inpStatus" maxlength="40" placeholder="Đang nghe nhạc chill...">
+      <label>Biểu tượng Avatar</label>
+      <select id="inpAvatar">
+        <option value="😎">😎 Ngầu 2008</option>
+        <option value="🎧">🎧 Nghe nhạc Chill</option>
+        <option value="🍋">🍋 Trà chanh chém gió</option>
+        <option value="😊">😊 Mặt cười Meebo</option>
+        <option value="🌟">🌟 Ngôi sao Blog</option>
+        <option value="🐱">🐱 Mèo lười</option>
+      </select>
+    </div>
+    <div class="modal-foot">
+      <button class="t-btn" onclick="closeModal('profileModal')">Hủy</button>
+      <button class="send-btn" style="padding:5px 12px" id="btnSaveProfile">Lưu</button>
+    </div>
+  </div>
+</div>
+
+<!-- User Action Modal -->
+<div class="modal-backdrop" id="userActionModal">
+  <div class="modal">
+    <div class="modal-head">
+      <span id="actUserTitle">Thành viên</span>
+      <span style="cursor:pointer" onclick="closeModal('userActionModal')">✕</span>
+    </div>
+    <div class="modal-body" id="actUserBody"></div>
+  </div>
+</div>
+      </div>
+
+      <!-- Góc dưới bên phải: 4 nút Chia sẻ, Facebook, TikTok, Zalo -->
+      <div class="social-footer">
+        <button class="social-btn" id="shareWebBtn" title="Chia sẻ trang web">
+          <svg class="icon-stroke" style="width:13px;height:13px;" viewBox="0 0 24 24">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+          <span>Chia sẻ</span>
+        </button>
+
+        <a class="social-btn fb" href="https://web.facebook.com/qtksnb" target="_blank" rel="noopener noreferrer" title="Trang cá nhân Facebook">
+          <svg class="icon-svg" style="width:13px;height:13px;" viewBox="0 0 24 24">
+            <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>
+          </svg>
+          <span>Facebook</span>
+        </a>
+
+        <a class="social-btn tt" href="https://www.tiktok.com/@1chai65" target="_blank" rel="noopener noreferrer" title="Kênh TikTok 1chai65">
+          <svg class="icon-svg" style="width:13px;height:13px;" viewBox="0 0 24 24">
+            <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/>
+          </svg>
+          <span>TikTok</span>
+        </a>
+
+        <a class="social-btn zl" href="https://zalo.me/0987196074" target="_blank" rel="noopener noreferrer" title="Liên hệ Zalo">
+          <svg class="icon-svg" style="width:13px;height:13px;" viewBox="0 0 24 24">
+            <path d="M12 2C6.48 2 2 6.03 2 11c0 2.75 1.38 5.21 3.55 6.86L4.5 22l4.53-1.81c.95.26 1.95.41 2.97.41 5.52 0 10-4.03 10-9S17.52 2 12 2zm-2.4 11.5H6.2v-1.2l2.35-3.1H6.3V8h3.3v1.15L7.25 12.3h2.35v1.2zm2.8 0h-1.3V8h1.3v5.5zm4.5 0h-3.1V8h1.3v4.3h1.8v1.2z"/>
+          </svg>
+          <span>Zalo</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-ticker">
+    <div class="ticker-text">Sếp đang nghe nhạc được tạo bởi 1chai65 • Chúc bạn có những phút giây thư giãn tuyệt vời ==))</div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <audio id="audioPlayer" crossorigin="anonymous"></audio>
+
+  <script src="https://w.soundcloud.com/player/api.js"></script>
+  <script>
+    const thumbColors = [
+      "linear-gradient(135deg,#ff2e88,#7928ca)",
+      "linear-gradient(135deg,#00f5d4,#0284c7)",
+      "linear-gradient(135deg,#f59e0b,#ef4444)",
+      "linear-gradient(135deg,#8b5cf6,#ec4899)",
+      "linear-gradient(135deg,#10b981,#3b82f6)"
+    ];
+
+    let songs = [];
+    let currentIndex = 0;
+    let isPlaying = false;
+    let isShuffle = false;
+    let repeatMode = 0; // 0: Off, 1: Repeat All, 2: Repeat One
+    let waveTheme = 'pink';
+
+    // Khởi tạo SoundCloud Widget
+    const scIframe = document.getElementById('sc-widget');
+    const scWidget = SC.Widget(scIframe);
+    const audio = document.getElementById('audioPlayer');
+
+    const songListEl = document.getElementById('songList');
+    const vinylDisc = document.getElementById('vinylDisc');
+    const playBtn = document.getElementById('playBtn');
+    const playIcon = document.getElementById('playIcon');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const shuffleBtn = document.getElementById('shuffleBtn');
+    const repeatBtn = document.getElementById('repeatBtn');
+    const modeStatus = document.getElementById('modeStatus');
+    const titleWrapper = document.getElementById('titleWrapper');
+    const currentTitle = document.getElementById('currentTitle');
+    const currentArtist = document.getElementById('currentArtist');
+    const trackCounter = document.getElementById('trackCounter');
+    const progressBar = document.getElementById('progressBar');
+    const progressFill = document.getElementById('progressFill');
+    const currentTimeEl = document.getElementById('currentTime');
+    const totalTimeEl = document.getElementById('totalTime');
+    const offlineBtn = document.getElementById('offlineBtn');
+    const onlineBtn = document.getElementById('onlineBtn');
+    const offlineBtnText = document.getElementById('offlineBtnText');
+    const clearOfflineBtn = document.getElementById('clearOfflineBtn');
+    const offlineInput = document.getElementById('offlineInput');
+    const shareWebBtn = document.getElementById('shareWebBtn');
+    const toastEl = document.getElementById('toast');
+
+    // Rút gọn tiêu đề bài hát (xóa hashtag, URL, ghi chú thừa sau // hoặc |)
+    function cleanSongTitle(rawTitle) {
+      if (!rawTitle) return "";
+      let cleaned = rawTitle
+        .replace(/https?:\/\/\S+/gi, '')
+        .replace(/#\S+/g, '')
+        .split('//')[0]
+        .split('|')[0]
+        .replace(/\[\s*.*?remix.*?\s*\]/gi, '')
+        .replace(/\(\s*full\s*hd\s*\)/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return (cleaned || rawTitle).toUpperCase();
+    }
+
+    function formatMs(ms) {
+      if (!ms || isNaN(ms)) return "--:--";
+      const totalSec = Math.floor(ms / 1000);
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function updateLeftTitle(titleText) {
+      currentTitle.classList.remove('marquee-active');
+      currentTitle.textContent = titleText;
+      currentTitle.title = titleText;
+      requestAnimationFrame(() => {
+        if (currentTitle.scrollWidth > titleWrapper.clientWidth) {
+          currentTitle.classList.add('marquee-active');
+        }
+      });
+    }
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastEl._timer);
+      toastEl._timer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+    }
+
+    // Đồng bộ tên bài hát bị Lazy-Load từ SoundCloud
+    function syncSoundCloudMetadata() {
+      scWidget.getSounds((scSounds) => {
+        if (!scSounds || !scSounds.length) return;
+        let hasUpdated = false;
+        scSounds.forEach((s, idx) => {
+          if (songs[idx] && songs[idx].isSC && s.title && !songs[idx].isLoadedMeta) {
+            songs[idx].title = cleanSongTitle(s.title);
+            songs[idx].fullTitle = s.title;
+            songs[idx].artist = s.user && s.user.username ? s.user.username : "";
+            songs[idx].duration = formatMs(s.duration);
+            songs[idx].durationMs = s.duration || 0;
+            songs[idx].isLoadedMeta = true;
+            hasUpdated = true;
+
+            if (idx === currentIndex) {
+              updateLeftTitle(songs[idx].title);
+              currentArtist.textContent = songs[idx].artist;
+              totalTimeEl.textContent = songs[idx].duration;
+            }
+          }
+        });
+        if (hasUpdated) renderPlaylist();
+      });
+    }
+
+    // Kết nối dữ liệu từ SoundCloud khi sẵn sàng
+    scWidget.bind(SC.Widget.Events.READY, () => {
+      scWidget.getSounds((scSounds) => {
+        if (scSounds && scSounds.length > 0) {
+          songs = scSounds.map((s, idx) => {
+            const hasTitle = Boolean(s.title);
+            return {
+              title: hasTitle ? cleanSongTitle(s.title) : `ĐANG TẢI TÊN BÀI ${idx + 1}...`,
+              fullTitle: hasTitle ? s.title : `Bài hát ${idx + 1}`,
+              artist: s.user && s.user.username ? s.user.username : "",
+              duration: formatMs(s.duration),
+              durationMs: s.duration || 0,
+              isSC: true,
+              scIndex: idx,
+              isLoadedMeta: hasTitle
+            };
+          });
+          loadSong(0, false);
+
+          let retryCount = 0;
+          const syncInterval = setInterval(() => {
+            syncSoundCloudMetadata();
+            retryCount++;
+            const allLoaded = songs.every(item => !item.isSC || item.isLoadedMeta);
+            if (allLoaded || retryCount >= 10) {
+              clearInterval(syncInterval);
+            }
+          }, 2500);
+        } else {
+          // Nguồn là 1 bài đơn lẻ: lấy thông tin bài đang nạp
+          scWidget.getCurrentSound((s) => {
+            if (!s) {
+              songListEl.innerHTML = '<li class="song-item" style="justify-content:center;">Không tải được danh sách SoundCloud.</li>';
+              return;
+            }
+            songs = [{
+              title: cleanSongTitle(s.title),
+              fullTitle: s.title,
+              artist: s.user && s.user.username ? s.user.username : "",
+              duration: formatMs(s.duration),
+              durationMs: s.duration || 0,
+              isSC: true,
+              scIndex: 0,
+              isLoadedMeta: true
+            }];
+            loadSong(0, false);
+          });
+        }
+      });
+    });
+
+    // Cập nhật tiến trình chạy nhạc từ SoundCloud
+    scWidget.bind(SC.Widget.Events.PLAY_PROGRESS, (data) => {
+      const currentSong = songs[currentIndex];
+      if (!currentSong || !currentSong.isSC) return;
+      if (data.relativePosition !== undefined) {
+        progressFill.style.width = `${data.relativePosition * 100}%`;
+      }
+      if (data.currentPosition !== undefined) {
+        currentTimeEl.textContent = formatMs(data.currentPosition);
+      }
+    });
+
+    // Khi bài hát bắt đầu phát -> Cập nhật chính xác tên bài hiện tại
+    scWidget.bind(SC.Widget.Events.PLAY, () => {
+      const currentSong = songs[currentIndex];
+      if (currentSong && currentSong.isSC) {
+        isPlaying = true;
+        vinylDisc.classList.add('playing');
+        playIcon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+
+        scWidget.getCurrentSound((sound) => {
+          if (sound && sound.title) {
+            currentSong.title = cleanSongTitle(sound.title);
+            currentSong.fullTitle = sound.title;
+            currentSong.artist = sound.user && sound.user.username ? sound.user.username : "";
+            currentSong.duration = formatMs(sound.duration);
+            currentSong.isLoadedMeta = true;
+
+            updateLeftTitle(currentSong.title);
+            currentArtist.textContent = currentSong.artist;
+            totalTimeEl.textContent = currentSong.duration;
+            renderPlaylist();
+          }
+        });
+        syncSoundCloudMetadata();
+      }
+    });
+
+    scWidget.bind(SC.Widget.Events.PAUSE, () => {
+      const currentSong = songs[currentIndex];
+      if (currentSong && currentSong.isSC) {
+        isPlaying = false;
+        vinylDisc.classList.remove('playing');
+        playIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+        renderPlaylist();
+      }
+    });
+
+    scWidget.bind(SC.Widget.Events.FINISH, () => {
+      const currentSong = songs[currentIndex];
+      if (currentSong && currentSong.isSC) {
+        handleSongEnded();
+      }
+    });
+
+    const chatPanelWrapper = document.getElementById('chatPanelWrapper');
+    const themeDefaultTextColors = {
+      pink: '#ff85b8',
+      cyan: '#67e8f9',
+      rainbow: '#d8b4fe',
+      white: '#f8fafc'
+    };
+
+    function applyChatTheme(theme) {
+      if (chatPanelWrapper) {
+        chatPanelWrapper.setAttribute('data-chat-theme', theme);
+      }
+      document.querySelectorAll('.modal-backdrop').forEach(m => {
+        m.setAttribute('data-chat-theme', theme);
+      });
+      if (typeof fmt !== 'undefined') {
+        const picker = document.getElementById('colorPicker');
+        if (!picker || !picker.dataset.userPicked) {
+          fmt.color = themeDefaultTextColors[theme] || '#ff85b8';
+          if (picker) {
+            const hexMap = { pink: '#ff2e88', cyan: '#00f5d4', rainbow: '#c084fc', white: '#ffffff' };
+            picker.value = hexMap[theme] || '#ff2e88';
+          }
+        }
+      }
+    }
+
+    // Đổi màu sóng nhạc & đồng bộ màu khung chat
+    document.querySelectorAll('.color-dot-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.color-dot-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        waveTheme = btn.dataset.theme;
+        applyChatTheme(waveTheme);
+      });
+    });
+
+    // Chia sẻ Web
+    shareWebBtn.addEventListener('click', async () => {
+      const shareData = {
+        title: '1chai65 - Chill Music Player',
+        text: 'Nghe nhạc chill cùng 1chai65!',
+        url: window.location.href
+      };
+      if (navigator.share && window.location.protocol.startsWith('http')) {
+        try { await navigator.share(shareData); } catch (e) {}
+      } else {
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          showToast('Đã sao chép liên kết trang web!');
+        } catch (e) {
+          showToast('Trang nghe nhạc 1chai65!');
+        }
+      }
+    });
+
+    function updateModeUI() {
+      shuffleBtn.classList.toggle('active', isShuffle);
+      repeatBtn.classList.remove('active', 'repeat-one');
+      if (repeatMode === 1) repeatBtn.classList.add('active');
+      else if (repeatMode === 2) repeatBtn.classList.add('active', 'repeat-one');
+
+      const labels = [];
+      if (isShuffle) labels.push('Ngẫu nhiên');
+      if (repeatMode === 1) labels.push('Lặp tất cả');
+      if (repeatMode === 2) labels.push('Lặp 1 bài');
+      modeStatus.textContent = labels.length ? labels.join(' • ') : 'Tuần tự';
+    }
+
+    shuffleBtn.addEventListener('click', () => {
+      isShuffle = !isShuffle;
+      updateModeUI();
+    });
+
+    repeatBtn.addEventListener('click', () => {
+      repeatMode = (repeatMode + 1) % 3;
+      updateModeUI();
+    });
+
+    function getRandomIndex() {
+      if (songs.length <= 1) return currentIndex;
+      let nextIdx;
+      do {
+        nextIdx = Math.floor(Math.random() * songs.length);
+      } while (nextIdx === currentIndex);
+      return nextIdx;
+    }
+
+    // Hiệu ứng sóng nhạc vòng tròn mềm mại
+    let audioCtx, analyser, dataArray, sourceNode;
+    const circleCanvas = document.getElementById('circleWaveCanvas');
+    const cCtx = circleCanvas.getContext('2d');
+
+    function initAudioVisualizer() {
+      if (audioCtx) return;
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 128;
+        analyser.smoothingTimeConstant = 0.78;
+        sourceNode = audioCtx.createMediaElementSource(audio);
+        sourceNode.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+      } catch (e) {
+        analyser = null;
+      }
+    }
+
+    let wavePhase = 0;
+
+    function getThemeColors(hueShift) {
+      if (waveTheme === 'cyan') {
+        return { stroke1: '#00f5d4', stroke2: 'rgba(56, 189, 248, 0.55)', glow: '#00f5d4' };
+      }
+      if (waveTheme === 'white') {
+        return { stroke1: '#ffffff', stroke2: 'rgba(226, 232, 240, 0.55)', glow: '#ffffff' };
+      }
+      if (waveTheme === 'rainbow') {
+        const h1 = Math.floor(hueShift % 360);
+        const h2 = Math.floor((hueShift + 120) % 360);
+        return {
+          stroke1: `hsl(${h1}, 95%, 62%)`,
+          stroke2: `hsla(${h2}, 95%, 62%, 0.6)`,
+          glow: `hsl(${h1}, 95%, 60%)`
+        };
+      }
+      return { stroke1: '#ff2e88', stroke2: 'rgba(192, 132, 252, 0.6)', glow: '#ff2e88' };
+    }
+
+    function drawSmoothClosedWave(cx, cy, points, strokeStyle, lineWidth, glowColor) {
+      const n = points.length;
+      cCtx.save();
+      cCtx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const p0 = points[i];
+        const p1 = points[(i + 1) % n];
+        const midX = (p0.x + p1.x) / 2;
+        const midY = (p0.y + p1.y) / 2;
+        if (i === 0) {
+          const prev = points[n - 1];
+          cCtx.moveTo((prev.x + p0.x) / 2, (prev.y + p0.y) / 2);
+        }
+        cCtx.quadraticCurveTo(p0.x, p0.y, midX, midY);
+      }
+      cCtx.closePath();
+      cCtx.lineWidth = lineWidth;
+      cCtx.strokeStyle = strokeStyle;
+      cCtx.shadowBlur = 18;
+      cCtx.shadowColor = glowColor;
+      cCtx.stroke();
+      cCtx.restore();
+    }
+
+    function renderVisualizer() {
+      requestAnimationFrame(renderVisualizer);
+      wavePhase += isPlaying ? 0.055 : 0.015;
+
+      cCtx.clearRect(0, 0, circleCanvas.width, circleCanvas.height);
+      const cx = circleCanvas.width / 2;
+      const cy = circleCanvas.height / 2;
+      const baseRadius = 172;
+      const segments = 64;
+
+      let bassSum = 0;
+      const freqValues = new Array(segments).fill(0);
+      const currentSong = songs[currentIndex];
+
+      if (analyser && isPlaying && currentSong && !currentSong.isSC) {
+        analyser.getByteFrequencyData(dataArray);
+        for (let i = 0; i < 10; i++) bassSum += dataArray[i] || 0;
+        for (let i = 0; i < segments; i++) {
+          const mirrorIdx = i < segments / 2 ? i : segments - 1 - i;
+          const idx = Math.floor((mirrorIdx / (segments / 2)) * (dataArray.length * 0.65));
+          freqValues[i] = (dataArray[idx] || 0) / 255;
+        }
+      } else if (isPlaying) {
+        for (let i = 0; i < segments; i++) {
+          const sim = Math.abs(Math.sin(wavePhase * 1.4 + i * 0.25)) * 0.65 +
+                      Math.abs(Math.cos(wavePhase * 2.1 - i * 0.15)) * 0.35;
+          freqValues[i] = sim;
+        }
+        bassSum = (Math.sin(wavePhase * 2.5) * 0.5 + 0.5) * 1800;
+      } else {
+        for (let i = 0; i < segments; i++) {
+          freqValues[i] = 0.08 + Math.sin(wavePhase + i * 0.2) * 0.04;
+        }
+      }
+
+      const bassIntensity = Math.min(1, bassSum / 2200);
+      const discScale = isPlaying ? 1 + bassIntensity * 0.055 : 1;
+      vinylDisc.style.transform = `scale(${discScale.toFixed(3)})`;
+
+      const outerPoints = [];
+      const innerPoints = [];
+
+      for (let i = 0; i < segments; i++) {
+        const angle = (i / segments) * Math.PI * 2 - Math.PI / 2;
+        const amp = freqValues[i];
+        const ripple1 = Math.sin(i * 0.35 + wavePhase * 1.8) * (isPlaying ? 6 : 2);
+        const ripple2 = Math.cos(i * 0.25 - wavePhase * 1.5) * (isPlaying ? 5 : 2);
+
+        const r1 = baseRadius + amp * 42 + ripple1;
+        const r2 = baseRadius - 4 + amp * 28 + ripple2;
+
+        outerPoints.push({
+          x: cx + Math.cos(angle) * r1,
+          y: cy + Math.sin(angle) * r1
+        });
+        innerPoints.push({
+          x: cx + Math.cos(angle) * r2,
+          y: cy + Math.sin(angle) * r2
+        });
+      }
+
+      const colors = getThemeColors(wavePhase * 28);
+      drawSmoothClosedWave(cx, cy, innerPoints, colors.stroke2, 2.5, colors.glow);
+      drawSmoothClosedWave(cx, cy, outerPoints, colors.stroke1, 3.5, colors.glow);
+    }
+
+    function renderPlaylist() {
+      songListEl.innerHTML = '';
+      songs.forEach((song, idx) => {
+        const li = document.createElement('li');
+        li.className = `song-item ${idx === currentIndex ? 'active' : ''}`;
+        li.title = song.fullTitle || song.title;
+        const indexDisplay = idx === currentIndex && isPlaying
+          ? '<span class="eq-bars"><span></span><span></span><span></span></span>'
+          : String(idx + 1).padStart(2, '0');
+
+        const bg = thumbColors[idx % thumbColors.length];
+
+        li.innerHTML = `
+          <span class="song-index">${indexDisplay}</span>
+          <div class="song-thumb" style="background:${bg}">♪</div>
+          <span class="song-name">${song.title}</span>
+          <span class="song-duration">${song.duration}</span>
+        `;
+        li.addEventListener('click', () => {
+          loadSong(idx, true);
+        });
+        songListEl.appendChild(li);
+      });
+    }
+
+    function loadSong(index, autoPlay = false) {
+      if (!songs.length) return;
+      currentIndex = index;
+      const song = songs[currentIndex];
+      updateLeftTitle(song.title);
+      currentArtist.textContent = song.artist;
+      totalTimeEl.textContent = song.duration;
+      trackCounter.textContent = `${currentIndex + 1} / ${songs.length}`;
+      progressFill.style.width = '0%';
+      currentTimeEl.textContent = '00:00';
+
+      if (song.isSC) {
+        audio.pause();
+        scWidget.skip(song.scIndex);
+        if (autoPlay) {
+          scWidget.play();
+        } else {
+          scWidget.pause();
+          renderPlaylist();
+        }
+      } else {
+        scWidget.pause();
+        audio.src = song.src;
+        if (autoPlay) playSong();
+        else renderPlaylist();
+      }
+    }
+
+    function playSong() {
+      const song = songs[currentIndex];
+      if (!song) return;
+
+      if (song.isSC) {
+        scWidget.play();
+        isPlaying = true;
+        vinylDisc.classList.add('playing');
+        playIcon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+        renderPlaylist();
+      } else {
+        initAudioVisualizer();
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        isPlaying = true;
+        audio.play().catch(() => { isPlaying = false; });
+        vinylDisc.classList.add('playing');
+        playIcon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+        renderPlaylist();
+      }
+    }
+
+    function pauseSong() {
+      const song = songs[currentIndex];
+      isPlaying = false;
+      if (song && song.isSC) {
+        scWidget.pause();
+      } else {
+        audio.pause();
+      }
+      vinylDisc.classList.remove('playing');
+      playIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+      renderPlaylist();
+    }
+
+    // Chế độ nhạc offline (file trong máy) <-> nhạc online (SoundCloud)
+    let offlineMode = false;
+    let onlineSongs = [];
+    let onlineIndex = 0;
+
+    function stopPlaybackUI() {
+      isPlaying = false;
+      audio.pause();
+      scWidget.pause();
+      vinylDisc.classList.remove('playing');
+      playIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+    }
+
+    // ===== Lưu nhạc offline bằng IndexedDB (không cần chọn lại sau khi tải lại trang) =====
+    let savedTracks = []; // [{ id, name, blob }]
+
+    function openTrackDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('chai65-player', 1);
+        req.onupgradeneeded = () => {
+          req.result.createObjectStore('tracks', { keyPath: 'id', autoIncrement: true });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbGetAllTracks() {
+      const db = await openTrackDB();
+      return new Promise((resolve, reject) => {
+        const req = db.transaction('tracks', 'readonly').objectStore('tracks').getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbAddTracks(items) {
+      const db = await openTrackDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('tracks', 'readwrite');
+        const store = tx.objectStore('tracks');
+        items.forEach(item => store.add(item));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function dbClearTracks() {
+      const db = await openTrackDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('tracks', 'readwrite');
+        tx.objectStore('tracks').clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function updateSourceButtons() {
+      onlineBtn.classList.toggle('active', !isChatOpen && !offlineMode);
+      offlineBtn.classList.toggle('active', !isChatOpen && offlineMode);
+      roomChatBtn.classList.toggle('active', isChatOpen);
+      clearOfflineBtn.hidden = !(offlineMode && savedTracks.length);
+      offlineBtnText.textContent = savedTracks.length
+        ? (offlineMode ? `Nhạc offline (${savedTracks.length}) +` : `Nhạc offline (${savedTracks.length})`)
+        : 'Nhạc offline';
+      offlineBtn.title = offlineMode
+        ? 'Chọn thêm nhạc từ máy để lưu vào danh sách offline'
+        : (savedTracks.length ? 'Phát danh sách nhạc offline đã lưu' : 'Chọn nhạc có sẵn trong máy (không cần mạng)');
+    }
+
+    function trackToSong(track) {
+      const cleanName = track.name.replace(/\.[^/.]+$/, "");
+      return {
+        title: cleanSongTitle(cleanName),
+        fullTitle: cleanName,
+        artist: "Nhạc offline • 1chai65",
+        duration: "--:--",
+        src: URL.createObjectURL(track.blob),
+        isSC: false,
+        isLoadedMeta: true
+      };
+    }
+
+    function revokeOfflineUrls() {
+      songs.forEach(s => { if (!s.isSC && s.src) URL.revokeObjectURL(s.src); });
+    }
+
+    // Chuyển sang danh sách nhạc offline đã lưu
+    function enterOffline(startIndex, autoPlay) {
+      stopPlaybackUI();
+      if (!offlineMode) {
+        onlineSongs = songs;
+        onlineIndex = currentIndex;
+        offlineMode = true;
+      } else {
+        revokeOfflineUrls();
+      }
+      songs = savedTracks.map(trackToSong);
+      updateSourceButtons();
+      loadSong(Math.min(startIndex, songs.length - 1), autoPlay);
+    }
+
+    // Quay về danh sách SoundCloud
+    function goOnline(message) {
+      if (!offlineMode) return;
+      stopPlaybackUI();
+      revokeOfflineUrls();
+      songs = onlineSongs;
+      onlineSongs = [];
+      offlineMode = false;
+      updateSourceButtons();
+      loadSong(Math.min(onlineIndex, Math.max(songs.length - 1, 0)), false);
+      if (message) showToast(message);
+    }
+
+    const rightPanelEl = document.querySelector('.right-panel');
+    const rightPanelTitleEl = rightPanelEl.querySelector('.playlist-header h2');
+    const roomChatBtn = document.getElementById('roomChatBtn');
+    let isChatOpen = false;
+
+    function setChatView(open) {
+      isChatOpen = open;
+      rightPanelEl.classList.toggle('chat-mode', open);
+      roomChatBtn.classList.toggle('active', open);
+      onlineBtn.classList.toggle('active', !open && !offlineMode);
+      offlineBtn.classList.toggle('active', !open && offlineMode);
+      rightPanelTitleEl.textContent = open ? 'Chat online' : 'Now Playing';
+      modeStatus.style.display = open ? 'none' : '';
+      if (open) {
+        const msgBox = document.getElementById('messages');
+        if (msgBox) msgBox.scrollTop = msgBox.scrollHeight;
+      }
+    }
+
+    roomChatBtn.addEventListener('click', () => {
+      setChatView(!isChatOpen);
+    });
+
+    // Nút Nhạc offline: nếu đang mở Room Chat thì quay lại danh sách nhạc; có nhạc đã lưu -> phát luôn; chưa có -> chọn file
+    offlineBtn.addEventListener('click', () => {
+      const wasChat = isChatOpen;
+      if (wasChat) setChatView(false);
+      if (!offlineMode && savedTracks.length) {
+        enterOffline(0, true);
+        showToast(`Đã mở ${savedTracks.length} bài offline đã lưu`);
+      } else if (offlineMode && wasChat) {
+        updateSourceButtons();
+      } else {
+        offlineInput.click();
+      }
+    });
+
+    // Nút Nhạc online
+    onlineBtn.addEventListener('click', () => {
+      const wasChat = isChatOpen;
+      if (wasChat) setChatView(false);
+      if (!offlineMode) {
+        updateSourceButtons();
+        if (!wasChat) showToast('Đang ở chế độ nhạc online');
+        return;
+      }
+      goOnline('Đã chuyển sang nhạc online');
+    });
+
+    // Nút Xóa nhạc đã lưu
+    clearOfflineBtn.addEventListener('click', async () => {
+      if (!confirm('Xóa toàn bộ nhạc offline đã lưu trong trình duyệt?')) return;
+      try { await dbClearTracks(); } catch (e) {}
+      savedTracks = [];
+      goOnline();
+      updateSourceButtons();
+      showToast('Đã xóa nhạc offline đã lưu');
+    });
+
+    // Tải lại danh sách đã lưu khi mở trang
+    async function loadSavedTracks() {
+      try {
+        savedTracks = await dbGetAllTracks();
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+      } catch (e) {
+        savedTracks = [];
+      }
+      updateSourceButtons();
+    }
+
+    offlineInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files);
+      offlineInput.value = '';
+      if (!files.length) return;
+
+      const newItems = files.map(file => ({ name: file.name, blob: file }));
+      const firstNewIndex = savedTracks.length;
+      let saved = true;
+
+      try {
+        await dbAddTracks(newItems);
+        savedTracks = await dbGetAllTracks();
+      } catch (err) {
+        // Trình duyệt không cho lưu -> vẫn phát được nhưng chỉ trong lần mở trang này
+        saved = false;
+        savedTracks = savedTracks.concat(newItems.map((it, i) => ({ id: 'tmp' + Date.now() + i, ...it })));
+      }
+
+      enterOffline(firstNewIndex, true);
+      showToast(saved
+        ? `Đã lưu thêm ${files.length} bài • tổng ${savedTracks.length} bài offline`
+        : 'Trình duyệt không cho lưu nhạc, danh sách chỉ dùng trong lần mở này');
+    });
+
+    playBtn.addEventListener('click', () => (isPlaying ? pauseSong() : playSong()));
+    prevBtn.addEventListener('click', () => {
+      const prevIdx = isShuffle ? getRandomIndex() : (currentIndex - 1 + songs.length) % songs.length;
+      loadSong(prevIdx, true);
+    });
+    nextBtn.addEventListener('click', () => {
+      const nextIdx = isShuffle ? getRandomIndex() : (currentIndex + 1) % songs.length;
+      loadSong(nextIdx, true);
+    });
+
+    audio.addEventListener('timeupdate', () => {
+      if (!audio.duration) return;
+      const percent = (audio.currentTime / audio.duration) * 100;
+      progressFill.style.width = `${percent}%`;
+      const mins = Math.floor(audio.currentTime / 60);
+      const secs = Math.floor(audio.currentTime % 60);
+      currentTimeEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    });
+
+    audio.addEventListener('loadedmetadata', () => {
+      if (!audio.duration || isNaN(audio.duration)) return;
+      const mins = Math.floor(audio.duration / 60);
+      const secs = Math.floor(audio.duration % 60);
+      const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      totalTimeEl.textContent = formatted;
+      songs[currentIndex].duration = formatted;
+      renderPlaylist();
+    });
+
+    progressBar.addEventListener('click', (e) => {
+      const width = progressBar.clientWidth;
+      const ratio = Math.max(0, Math.min(1, e.offsetX / width));
+      const song = songs[currentIndex];
+      if (!song) return;
+
+      if (song.isSC) {
+        scWidget.getDuration((dur) => {
+          if (dur) scWidget.seekTo(dur * ratio);
+        });
+      } else if (audio.duration) {
+        audio.currentTime = ratio * audio.duration;
+      }
+    });
+
+    function handleSongEnded() {
+      if (repeatMode === 2) {
+        const song = songs[currentIndex];
+        if (song && song.isSC) {
+          scWidget.seekTo(0);
+          scWidget.play();
+        } else {
+          audio.currentTime = 0;
+          playSong();
+        }
+      } else if (isShuffle) {
+        loadSong(getRandomIndex(), true);
+      } else if (currentIndex < songs.length - 1) {
+        loadSong(currentIndex + 1, true);
+      } else if (repeatMode === 1) {
+        loadSong(0, true);
+      } else {
+        pauseSong();
+      }
+    }
+
+    audio.addEventListener('ended', handleSongEnded);
+
+    updateModeUI();
+    renderVisualizer();
+    loadSavedTracks();
+  </script>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script>
+  // =========================================================================
+  // CẤU HÌNH BẢO MẬT & KẾT NỐI ONLINE NGẦM
+  // =========================================================================
+  const ADMIN_SECRET_COMMAND = "/admin hoilamgi";
+
+  // Cấu hình Realtime Database kết nối thời gian thực đa thiết bị (mọi người cùng mở trang đều thấy nhau)
+     const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyDIYF11cN1mE8GsSLg51Xu-nTGOsd15b0k",
+    authDomain:"chai65.firebaseapp.com",
+    databaseURL:"https://chai65-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "chai65",
+    storageBucket: "chai65.firebasestorage.app",
+    messagingSenderId: "505391683458",
+    appId: "1:505391683458:web:b274b9f9130c3338dea19b",
+    measurementId: "G-MF3RLNF7HC"
+  };
+
+  // =========================================================================
+
+  const ROOMS = {
+    "tra-chanh": "Quán Trà Chanh",
+    "chill-music": "Chill & Nghe Nhạc",
+    "yahoo-360": "Blog Yahoo! 360°"
+  };
+
+  const EMOJIS = ["😊","😂","🤣","😍","😎","😭","😡","😱","👍","❤️","🔥","🎉","🎧","🎵","🍋","☕","✨","😜","🤔","😴","👏","🙌","💯","💔"];
+
+  const myId = "u_" + Math.random().toString(36).substring(2, 9);
+  let myUser = {
+    id: myId,
+    name: localStorage.getItem("meebo_nick") || ("Khách_" + Math.floor(100 + Math.random() * 899)),
+    status: localStorage.getItem("meebo_status") || "Đang chill cùng nhạc...",
+    avatar: localStorage.getItem("meebo_avatar") || "🎧",
+    role: "user", // user | mod | admin
+    muted: false,
+    lastSeen: Date.now()
+  };
+
+  let currentRoom = "tra-chanh";
+  let pmTarget = null;
+  let fmt = { bold: false, italic: false, underline: false, color: "#ff85b8" };
+  let onlineUsers = {};
+  let roomMessages = { "tra-chanh": [], "chill-music": [], "yahoo-360": [] };
+  let mutedIds = new Set();
+  let kickedIds = new Set();
+  let modIds = new Set();
+
+  let db = null;
+  let useFirebase = false;
+  const bc = new BroadcastChannel("meebo_1chai65_channel");
+
+  function syncPresenceStore(incomingUser) {
+    if (incomingUser && incomingUser.id) {
+      onlineUsers[incomingUser.id] = {
+        ...incomingUser,
+        lastSeen: incomingUser.lastSeen || Date.now()
+      };
+    }
+    const now = Date.now();
+    Object.keys(onlineUsers).forEach(uid => {
+      if (uid !== myId && now - (onlineUsers[uid].lastSeen || 0) > 25000) {
+        delete onlineUsers[uid];
+      }
+    });
+    if (!onlineUsers[myId]) {
+      onlineUsers[myId] = { ...myUser, lastSeen: now };
+    }
+  }
+
+  // Init Firebase Realtime Database để đồng bộ trực tiếp mọi người
+  if (FIREBASE_CONFIG.databaseURL && FIREBASE_CONFIG.databaseURL.trim() !== "") {
+    try {
+      const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
+      db = app.database();
+      useFirebase = true;
+    } catch (e) {
+      console.warn("Firebase init fallback to local sync:", e);
+    }
+  }
+
+  // Audio feedback via Web Audio API
+  function playTone(type) {
+    if (!document.getElementById("chkSound").checked) return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      if (type === "buzz") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(140, ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(90, ctx.currentTime + 0.35);
+        gain.gain.setValueAtTime(0.18, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.38);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.38);
+      } else {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(660, ctx.currentTime);
+        osc.frequency.setValueAtTime(880, ctx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.005, ctx.currentTime + 0.18);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.18);
+      }
+    } catch (e) {}
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  function formatTime(ts) {
+    const d = new Date(ts || Date.now());
+    return d.toTimeString().slice(0, 5);
+  }
+
+  function parseText(text) {
+    let safe = escapeHtml(text);
+    // Auto link URLs
+    safe = safe.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener" style="color:#2563eb;text-decoration:underline;">$1</a>');
+    return safe;
+  }
+
+  function renderMessages() {
+    const box = document.getElementById("messages");
+    const list = roomMessages[currentRoom] || [];
+    box.innerHTML = "";
+    list.forEach(m => {
+      if (m.type === "pm" && m.toId !== myId && m.senderId !== myId) return;
+      const div = document.createElement("div");
+      if (m.type === "system") {
+        div.className = "msg system";
+        div.innerHTML = `<span class="msg-time">[${formatTime(m.ts)}]</span> ${escapeHtml(m.text)}`;
+      } else if (m.type === "buzz") {
+        div.className = "msg buzz";
+        div.innerHTML = `<span class="msg-time">[${formatTime(m.ts)}]</span> 🔔 <strong>${escapeHtml(m.senderName)}</strong> đã gửi một cú BUZZZ!`;
+      } else {
+        div.className = "msg" + (m.type === "pm" ? " pm" : "");
+        let badge = "";
+        if (m.role === "admin") badge = `<span class="badge-admin">ADMIN</span>`;
+        else if (m.role === "mod" || modIds.has(m.senderId)) badge = `<span class="badge-mod">MOD</span>`;
+
+        const pmTag = m.type === "pm" ? ` <span style="color:#b45309;font-size:11px;">(nhắn riêng tới ${escapeHtml(m.toName)})</span>` : "";
+        let styleStr = `color:${escapeHtml(m.color || "#1e293b")};`;
+        if (m.bold) styleStr += "font-weight:bold;";
+        if (m.italic) styleStr += "font-style:italic;";
+        if (m.underline) styleStr += "text-decoration:underline;";
+
+        let bodyHtml = m.imgUrl
+          ? `<img src="${escapeHtml(m.imgUrl)}" class="chat-img" onclick="window.open(this.src,'_blank')" onerror="this.style.display='none'">`
+          : `<span style="${styleStr}">${parseText(m.text)}</span>`;
+
+        div.innerHTML = `<span class="msg-time">[${formatTime(m.ts)}]</span>${badge}<span class="msg-author" style="color:#1d4ed8" onclick="openUserAction('${m.senderId}')">${escapeHtml(m.senderName)}</span>${pmTag}: ${bodyHtml}`;
+      }
+      box.appendChild(div);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function renderUsers() {
+    const listEl = document.getElementById("usersList");
+    listEl.innerHTML = "";
+    const usersArr = Object.values(onlineUsers);
+    document.getElementById("onlineCount").textContent = usersArr.length + " online";
+    document.getElementById("sidebarCount").textContent = usersArr.length;
+    document.getElementById("myNameLabel").textContent = myUser.name;
+
+    usersArr.forEach(u => {
+      const item = document.createElement("div");
+      item.className = "user-item";
+      item.onclick = () => openUserAction(u.id);
+      let roleTag = "";
+      if (u.role === "admin") roleTag = "👑 ";
+      else if (u.role === "mod" || modIds.has(u.id)) roleTag = "🛡 ";
+      const muteTag = mutedIds.has(u.id) ? "🔇 " : "";
+      item.innerHTML = `
+        <span class="user-avatar">${escapeHtml(u.avatar || "😊")}</span>
+        <div class="user-info">
+          <div class="user-name">${roleTag}${muteTag}${escapeHtml(u.name)}</div>
+          <div class="user-status">${escapeHtml(u.status || "")}</div>
+        </div>
+      `;
+      listEl.appendChild(item);
+    });
+  }
+
+  function pushSystemMsg(text) {
+    const msg = { id: Date.now() + "_" + Math.random(), type: "system", text, ts: Date.now() };
+    roomMessages[currentRoom].push(msg);
+    renderMessages();
+  }
+
+  function broadcastEvent(payload) {
+    if (useFirebase && db) {
+      if (payload.kind === "msg") {
+        db.ref("meebo_rooms/" + payload.room + "/messages").push(payload.data);
+      } else if (payload.kind === "presence") {
+        db.ref("meebo_presence/" + myId).set(myUser);
+      } else if (payload.kind === "mod_action") {
+        db.ref("meebo_actions").push(payload);
+      }
+    } else {
+      bc.postMessage(payload);
+    }
+  }
+
+  function sendMessage(customObj = null) {
+    if (kickedIds.has(myId)) {
+      alert("Bạn đã bị mời khỏi phòng chat này.");
+      return;
+    }
+    if (mutedIds.has(myId) && myUser.role !== "admin") {
+      pushSystemMsg("Bạn đang bị tạm khóa chat (Mute).");
+      return;
+    }
+
+    const input = document.getElementById("msgInput");
+    const raw = input.value.trim();
+
+    // Check secret admin command
+    if (!customObj && raw === ADMIN_SECRET_COMMAND) {
+      input.value = "";
+      myUser.role = (myUser.role === "admin") ? "user" : "admin";
+      onlineUsers[myId] = { ...myUser };
+      renderUsers();
+      broadcastEvent({ kind: "presence", user: myUser });
+      pushSystemMsg(myUser.role === "admin" ? "🔑 Đã kích hoạt quyền Quản trị viên (Admin)." : "Đã tắt quyền Quản trị viên.");
+      return;
+    }
+    // Block leaked /admin attempts
+    if (!customObj && raw.startsWith("/admin")) {
+      input.value = "";
+      pushSystemMsg("Lệnh quản trị không hợp lệ.");
+      return;
+    }
+
+    if (!customObj && !raw) return;
+
+    const msgData = customObj || {
+      id: Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      type: pmTarget ? "pm" : "text",
+      senderId: myId,
+      senderName: myUser.name,
+      role: myUser.role,
+      toId: pmTarget ? pmTarget.id : null,
+      toName: pmTarget ? pmTarget.name : null,
+      text: raw,
+      bold: fmt.bold,
+      italic: fmt.italic,
+      underline: fmt.underline,
+      color: fmt.color,
+      ts: Date.now()
+    };
+
+    if (!customObj) input.value = "";
+
+    roomMessages[currentRoom].push(msgData);
+    renderMessages();
+    broadcastEvent({ kind: "msg", room: currentRoom, data: msgData });
+  }
+
+  function handleIncomingMsg(room, data) {
+    if (!roomMessages[room]) roomMessages[room] = [];
+    if (roomMessages[room].some(m => m.id === data.id)) return;
+    roomMessages[room].push(data);
+    if (room === currentRoom) {
+      renderMessages();
+      if (data.senderId !== myId) {
+        if (data.type === "buzz") {
+          triggerShake();
+          playTone("buzz");
+        } else {
+          playTone("msg");
+        }
+      }
+    }
+  }
+
+  function handleModAction(act) {
+    if (act.action === "kick") {
+      kickedIds.add(act.targetId);
+      delete onlineUsers[act.targetId];
+      renderUsers();
+      if (act.targetId === myId) {
+        pushSystemMsg("🚫 Bạn đã bị Quản trị viên đuổi khỏi phòng chat.");
+        document.getElementById("msgInput").disabled = true;
+      } else {
+        pushSystemMsg(`🚫 ${act.targetName} đã bị đuổi khỏi phòng.`);
+      }
+    } else if (act.action === "mute") {
+      if (mutedIds.has(act.targetId)) {
+        mutedIds.delete(act.targetId);
+        pushSystemMsg(`🔊 ${act.targetName} đã được mở khóa chat.`);
+      } else {
+        mutedIds.add(act.targetId);
+        pushSystemMsg(`🔇 ${act.targetName} đã bị cấm chat (Mute).`);
+      }
+      renderUsers();
+    } else if (act.action === "mod") {
+      if (modIds.has(act.targetId)) {
+        modIds.delete(act.targetId);
+        if (onlineUsers[act.targetId]) onlineUsers[act.targetId].role = "user";
+        pushSystemMsg(`🛡 Đã thu hồi quyền Mod của ${act.targetName}.`);
+      } else {
+        modIds.add(act.targetId);
+        if (onlineUsers[act.targetId]) onlineUsers[act.targetId].role = "mod";
+        pushSystemMsg(`🛡 ${act.targetName} đã được bổ nhiệm làm Mod.`);
+      }
+      if (act.targetId === myId) myUser.role = modIds.has(myId) ? "mod" : "user";
+      renderUsers();
+    }
+  }
+
+  function triggerShake() {
+    const root = document.getElementById("appRoot");
+    root.classList.remove("shake");
+    void root.offsetWidth;
+    root.classList.add("shake");
+  }
+
+  function openUserAction(uid) {
+    const target = onlineUsers[uid];
+    if (!target || uid === myId) return;
+    document.getElementById("actUserTitle").textContent = `${target.avatar || "😊"} ${target.name}`;
+    const body = document.getElementById("actUserBody");
+    body.innerHTML = "";
+
+    const btnPm = document.createElement("button");
+    btnPm.className = "action-btn";
+    btnPm.textContent = "💬 Nhắn riêng (PM)";
+    btnPm.onclick = () => {
+      pmTarget = { id: target.id, name: target.name };
+      document.getElementById("pmTargetName").textContent = target.name;
+      document.getElementById("pmBanner").classList.add("active");
+      closeModal("userActionModal");
+      document.getElementById("msgInput").focus();
+    };
+    body.appendChild(btnPm);
+
+    const btnBuzz = document.createElement("button");
+    btnBuzz.className = "action-btn";
+    btnBuzz.textContent = "🔔 Gửi BUZZ!";
+    btnBuzz.onclick = () => {
+      closeModal("userActionModal");
+      sendBuzz();
+    };
+    body.appendChild(btnBuzz);
+
+    const canManage = myUser.role === "admin" || myUser.role === "mod";
+    if (canManage && target.role !== "admin") {
+      if (myUser.role === "admin") {
+        const btnMod = document.createElement("button");
+        btnMod.className = "action-btn";
+        btnMod.textContent = modIds.has(uid) ? "🛡 Hủy quyền Mod" : "🛡 Bổ nhiệm Mod";
+        btnMod.onclick = () => {
+          const act = { kind: "mod_action", action: "mod", targetId: uid, targetName: target.name };
+          handleModAction(act);
+          broadcastEvent(act);
+          closeModal("userActionModal");
+        };
+        body.appendChild(btnMod);
+      }
+
+      const btnMute = document.createElement("button");
+      btnMute.className = "action-btn";
+      btnMute.textContent = mutedIds.has(uid) ? "🔊 Mở khóa chat (Unmute)" : "🔇 Cấm chat (Mute)";
+      btnMute.onclick = () => {
+        const act = { kind: "mod_action", action: "mute", targetId: uid, targetName: target.name };
+        handleModAction(act);
+        broadcastEvent(act);
+        closeModal("userActionModal");
+      };
+      body.appendChild(btnMute);
+
+      const btnKick = document.createElement("button");
+      btnKick.className = "action-btn danger";
+      btnKick.textContent = "🚫 Đuổi khỏi phòng (Kick)";
+      btnKick.onclick = () => {
+        const act = { kind: "mod_action", action: "kick", targetId: uid, targetName: target.name };
+        handleModAction(act);
+        broadcastEvent(act);
+        closeModal("userActionModal");
+      };
+      body.appendChild(btnKick);
+    }
+
+    document.getElementById("userActionModal").classList.add("open");
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove("open");
+  }
+
+  function sendBuzz() {
+    triggerShake();
+    playTone("buzz");
+    sendMessage({
+      id: Date.now() + "_buzz_" + Math.random().toString(36).slice(2, 6),
+      type: "buzz",
+      senderId: myId,
+      senderName: myUser.name,
+      ts: Date.now()
+    });
+  }
+
+  // UI Event Bindings
+  document.getElementById("btnSend").onclick = () => sendMessage();
+  document.getElementById("msgInput").addEventListener("keydown", e => {
+    if (e.key === "Enter") sendMessage();
+  });
+
+  document.getElementById("btnBuzz").onclick = sendBuzz;
+
+  document.getElementById("btnImg").onclick = () => {
+    const url = prompt("Dán đường dẫn (URL) hình ảnh:");
+    if (url && /^https?:\/\//i.test(url.trim())) {
+      sendMessage({
+        id: Date.now() + "_img_" + Math.random().toString(36).slice(2, 6),
+        type: pmTarget ? "pm" : "image",
+        senderId: myId,
+        senderName: myUser.name,
+        role: myUser.role,
+        toId: pmTarget ? pmTarget.id : null,
+        toName: pmTarget ? pmTarget.name : null,
+        imgUrl: url.trim(),
+        ts: Date.now()
+      });
+    }
+  };
+
+  // Formatting buttons
+  ["Bold", "Italic", "Underline"].forEach(type => {
+    const key = type.toLowerCase();
+    const btn = document.getElementById("btn" + type);
+    btn.onclick = () => {
+      fmt[key] = !fmt[key];
+      btn.classList.toggle("active", fmt[key]);
+    };
+  });
+  const cpEl = document.getElementById("colorPicker"); cpEl.value = "#ff2e88"; cpEl.oninput = e => { cpEl.dataset.userPicked = "1"; fmt.color = e.target.value; };
+
+  // Emoji Picker
+  const emojiBox = document.getElementById("emojiBox");
+  EMOJIS.forEach(em => {
+    const span = document.createElement("span");
+    span.className = "emoji-item";
+    span.textContent = em;
+    span.onclick = () => {
+      const inp = document.getElementById("msgInput");
+      inp.value += em;
+      inp.focus();
+    };
+    emojiBox.appendChild(span);
+  });
+  document.getElementById("btnEmoji").onclick = () => emojiBox.classList.toggle("open");
+
+  // Room Tabs
+  document.querySelectorAll(".room-tab").forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll(".room-tab").forEach(t => t.classList.remove("active"));
+      tab.classList.add("active");
+      currentRoom = tab.dataset.room;
+      document.getElementById("currentRoomTitle").textContent = ROOMS[currentRoom];
+      renderMessages();
+      if (roomMessages[currentRoom].length === 0) {
+        pushSystemMsg(`Chào mừng bạn đến với phòng ${ROOMS[currentRoom]}!`);
+      }
+    };
+  });
+
+  // Exit PM
+  document.getElementById("btnExitPm").onclick = () => {
+    pmTarget = null;
+    document.getElementById("pmBanner").classList.remove("active");
+  };
+
+  // Profile Modal
+  document.getElementById("btnProfile").onclick = () => {
+    document.getElementById("inpNick").value = myUser.name;
+    document.getElementById("inpStatus").value = myUser.status;
+    document.getElementById("inpAvatar").value = myUser.avatar;
+    document.getElementById("profileModal").classList.add("open");
+  };
+  document.getElementById("btnSaveProfile").onclick = () => {
+    const newNick = document.getElementById("inpNick").value.trim();
+    const newStatus = document.getElementById("inpStatus").value.trim();
+    const newAvatar = document.getElementById("inpAvatar").value;
+    if (newNick) myUser.name = newNick;
+    myUser.status = newStatus;
+    myUser.avatar = newAvatar;
+    localStorage.setItem("meebo_nick", myUser.name);
+    localStorage.setItem("meebo_status", myUser.status);
+    localStorage.setItem("meebo_avatar", myUser.avatar);
+    onlineUsers[myId] = { ...myUser };
+    renderUsers();
+    broadcastEvent({ kind: "presence", user: myUser });
+    closeModal("profileModal");
+  };
+
+  // Toggle Users Drawer on Mobile
+  document.getElementById("btnToggleUsers").onclick = () => {
+    document.getElementById("usersSidebar").classList.toggle("open");
+  };
+
+  // Clear Chat
+  document.getElementById("btnClear").onclick = () => {
+    roomMessages[currentRoom] = [];
+    renderMessages();
+    pushSystemMsg("Đã dọn dẹp khung trò chuyện.");
+  };
+
+  // Sync Setup (Realtime Database + BroadcastChannel + Heartbeat)
+  syncPresenceStore(myUser);
+  renderUsers();
+  pushSystemMsg("Chào mừng bạn đến với Quán Trà Chanh! Chat thời gian thực đã sẵn sàng, vừa nghe nhạc chill vừa trò chuyện nhé 🎧");
+
+  const heartbeat = () => {
+    myUser.lastSeen = Date.now();
+    syncPresenceStore(myUser);
+    renderUsers();
+    if (useFirebase && db) {
+      db.ref("meebo_presence/" + myId).set(myUser).catch(() => {});
+    }
+    bc.postMessage({ kind: "presence", user: myUser });
+  };
+
+  if (useFirebase && db) {
+    const presRef = db.ref("meebo_presence/" + myId);
+    presRef.set(myUser).catch(() => {});
+    presRef.onDisconnect().remove().catch(() => {});
+
+    db.ref("meebo_presence").on("value", snap => {
+      const val = snap.val() || {};
+      onlineUsers = val;
+      syncPresenceStore(myUser);
+      renderUsers();
+    }, () => {
+      // Nếu database chặn ghi/đọc công khai, vẫn giữ đồng bộ các tab/thiết bị qua BroadcastChannel & polling
+      useFirebase = false;
+    });
+
+    Object.keys(ROOMS).forEach(r => {
+      db.ref("meebo_rooms/" + r + "/messages").limitToLast(50).on("child_added", snap => {
+        const data = snap.val();
+        if (data) handleIncomingMsg(r, data);
+      });
+    });
+
+    db.ref("meebo_actions").limitToLast(10).on("child_added", snap => {
+      const act = snap.val();
+      if (act && act.targetId) handleModAction(act);
+    });
+  }
+
+  bc.onmessage = e => {
+    const msg = e.data;
+    if (!msg) return;
+    if (msg.kind === "msg") {
+      handleIncomingMsg(msg.room, msg.data);
+    } else if (msg.kind === "presence" && msg.user) {
+      syncPresenceStore(msg.user);
+      renderUsers();
+    } else if (msg.kind === "who") {
+      myUser.lastSeen = Date.now();
+      bc.postMessage({ kind: "presence", user: myUser });
+    } else if (msg.kind === "bye" && msg.id) {
+      delete onlineUsers[msg.id];
+      renderUsers();
+    } else if (msg.kind === "mod_action") {
+      handleModAction(msg);
+    }
+  };
+
+  bc.postMessage({ kind: "presence", user: myUser });
+  bc.postMessage({ kind: "who" });
+  setInterval(heartbeat, 8000);
+  window.addEventListener("beforeunload", () => {
+    if (useFirebase && db) {
+      db.ref("meebo_presence/" + myId).remove().catch(() => {});
+    }
+    bc.postMessage({ kind: "bye", id: myId });
+  });
+
+  </script>
+</body>
+</html>
