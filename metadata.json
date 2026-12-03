@@ -1,0 +1,6 @@
+{
+  "name": "1chai65",
+  "description": "1chai65 - Chill Music Player with SoundCloud streaming, offline local audio playback, circular neon audio visualizer, and realtime multi-room chat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
