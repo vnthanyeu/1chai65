@@ -215,19 +215,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application),
     private fun loadOnlinePlaylist() {
         scLoadJob?.cancel()
         scLoadJob = viewModelScope.launch {
-            _playerState.update { it.copy(isLoadingPlaylist = true, playlistError = null) }
-            val resolved = nativeSoundCloud.fetchPlaylist()
+            _playerState.update { it.copy(isLoadingPlaylist = true, playlistError = null, useWebViewFallback = false) }
+            var resolved = nativeSoundCloud.fetchPlaylist()
+            if (resolved == null || resolved.songs.isEmpty()) {
+                delay(1000L)
+                resolved = nativeSoundCloud.fetchPlaylist()
+            }
             if (resolved != null && resolved.songs.isNotEmpty()) {
                 soundCloudClientId = resolved.clientId
                 scTranscodingsById = resolved.transcodingsById
                 _playerState.update { it.copy(useWebViewFallback = false) }
                 onSoundCloudTracksReady(resolved.songs)
             } else {
-                // Fallback to SoundCloud Widget WebView only if native resolution fails
-                _playerState.update { it.copy(useWebViewFallback = true) }
-                val existing = soundCloudBridge
-                if (existing != null) {
-                    existing.reload()
+                _playerState.update {
+                    it.copy(
+                        useWebViewFallback = false,
+                        isLoadingPlaylist = false,
+                        playlistError = "Không tải được danh sách SoundCloud. Hãy kiểm tra mạng hoặc chuyển sang Nhạc offline."
+                    )
                 }
             }
         }

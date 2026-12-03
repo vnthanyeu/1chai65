@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">1chai65</string>
     <string name="share_title">1chai65 - Chill Music Player</string>
-    <string name="share_text">Nghe nhạc chill cùng 1chai65! https://soundcloud.com/1chai65/sets/tet-nhac</string>
+    <string name="share_text">Nghe Nhạc Chill 1 chai 65 ! https://vnthanyeu.github.io/1chai65</string>
     <string name="ticker_text">Sếp đang nghe nhạc được tạo bởi 1chai65 • Chúc bạn có những phút giây thư giãn tuyệt vời ==))</string>
     <string name="tab_online">Nhạc online</string>
     <string name="tab_offline">Nhạc offline</string>

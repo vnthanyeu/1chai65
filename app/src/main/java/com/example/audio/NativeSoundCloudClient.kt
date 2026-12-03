@@ -12,7 +12,8 @@ import java.util.concurrent.TimeUnit
 
 data class SoundCloudTranscoding(
     val url: String,
-    val protocol: String // "progressive" or "hls"
+    val protocol: String, // "progressive" or "hls"
+    val preset: String = ""
 )
 
 data class ResolvedSoundCloudPlaylist(
@@ -26,11 +27,11 @@ class NativeSoundCloudClient {
         private const val PLAYLIST_PAGE_URL =
             "https://soundcloud.com/1chai65/sets/tet-nhac"
         private const val USER_AGENT =
-            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
         private val SCRIPT_SRC_REGEX =
             Regex("""<script[^>]+src="(https://a-v2\.sndcdn\.com/assets/[^"]+\.js)"""")
         private val CLIENT_ID_REGEX =
-            Regex("""client_id\s*:\s*["']([a-zA-Z0-9]{20,40})["']""")
+            Regex("""client_id\s*[:=]\s*["']([a-zA-Z0-9_-]{20,40})["']""")
     }
 
     private val client = OkHttpClient.Builder()
@@ -42,14 +43,24 @@ class NativeSoundCloudClient {
     suspend fun fetchPlaylist(): ResolvedSoundCloudPlaylist? = withContext(Dispatchers.IO) {
         val html = fetchText(PLAYLIST_PAGE_URL) ?: return@withContext null
         val clientId = extractClientId(html) ?: return@withContext null
-        val hydrationJson = extractHydrationArray(html) ?: return@withContext null
+        val hydrationJson = extractHydrationArray(html)
 
         var playlistObj: JSONObject? = null
-        for (i in 0 until hydrationJson.length()) {
-            val item = hydrationJson.optJSONObject(i) ?: continue
-            if (item.optString("hydratable") == "playlist") {
-                playlistObj = item.optJSONObject("data")
-                break
+        if (hydrationJson != null) {
+            for (i in 0 until hydrationJson.length()) {
+                val item = hydrationJson.optJSONObject(i) ?: continue
+                if (item.optString("hydratable") == "playlist") {
+                    playlistObj = item.optJSONObject("data")
+                    break
+                }
+            }
+        }
+        if (playlistObj == null) {
+            val resolveUrl =
+                "https://api-v2.soundcloud.com/resolve?url=$PLAYLIST_PAGE_URL&client_id=$clientId"
+            val resolvedJson = fetchText(resolveUrl)
+            if (!resolvedJson.isNullOrBlank()) {
+                playlistObj = runCatching { JSONObject(resolvedJson) }.getOrNull()
             }
         }
         val tracksArr = playlistObj?.optJSONArray("tracks") ?: return@withContext null
@@ -104,15 +115,21 @@ class NativeSoundCloudClient {
                 for (k in 0 until transArr.length()) {
                     val tc = transArr.optJSONObject(k) ?: continue
                     val tcUrl = tc.optString("url", "")
+                    val preset = tc.optString("preset", "")
                     val protocol = tc.optJSONObject("format")?.optString("protocol", "").orEmpty()
                     if (tcUrl.isNotBlank() && (protocol == "progressive" || protocol == "hls")) {
-                        transcodings.add(SoundCloudTranscoding(url = tcUrl, protocol = protocol))
+                        transcodings.add(SoundCloudTranscoding(url = tcUrl, protocol = protocol, preset = preset))
                     }
                 }
             }
 
             if (transcodings.isNotEmpty()) {
-                transcodingsMap[songId] = transcodings.sortedBy { if (it.protocol == "progressive") 0 else 1 }
+                transcodingsMap[songId] = transcodings.sortedWith(
+                    compareBy<SoundCloudTranscoding>(
+                        { if (it.protocol == "progressive") 0 else 1 },
+                        { if (it.preset.startsWith("abr")) 1 else 0 }
+                    )
+                )
                 songs.add(
                     SongItem(
                         id = songId,
@@ -177,6 +194,7 @@ class NativeSoundCloudClient {
         val req = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
+            .header("Referer", "https://soundcloud.com/")
             .header("Accept", "*/*")
             .get()
             .build()

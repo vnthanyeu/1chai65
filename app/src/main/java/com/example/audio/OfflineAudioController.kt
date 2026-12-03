@@ -1,11 +1,21 @@
 package com.example.audio
 
 import android.content.Context
-import android.media.AudioAttributes
 import android.media.MediaMetadataRetriever
-import android.media.MediaPlayer
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -20,138 +30,184 @@ interface OfflineAudioListener {
     fun onOfflineError(message: String)
 }
 
+@OptIn(UnstableApi::class)
 class OfflineAudioController(
     private val context: Context,
     private val scope: CoroutineScope,
     private val listener: OfflineAudioListener
 ) {
-    private var mediaPlayer: MediaPlayer? = null
+    companion object {
+        private const val STREAM_USER_AGENT =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    }
+
+    private var exoPlayer: ExoPlayer? = null
     private var progressJob: Job? = null
-    private var isPrepared = false
-    private var playOnPrepared = false
+    private var hasNotifiedPrepared = false
     private var currentUri: String? = null
     private var currentRemoteUrl: String? = null
+
+    private fun getOrCreatePlayer(): ExoPlayer {
+        exoPlayer?.let { return it }
+
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(STREAM_USER_AGENT)
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(10_000)
+            .setReadTimeoutMs(15_000)
+        val dataSourceFactory = DefaultDataSource.Factory(context, httpFactory)
+        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
+
+        val audioAttrs = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .build()
+
+        return ExoPlayer.Builder(context)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .setAudioAttributes(audioAttrs, true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+            .apply {
+                addListener(object : Player.Listener {
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        when (playbackState) {
+                            Player.STATE_READY -> {
+                                if (!hasNotifiedPrepared) {
+                                    hasNotifiedPrepared = true
+                                    val dur = duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+                                    listener.onOfflinePrepared(dur)
+                                }
+                            }
+                            Player.STATE_ENDED -> {
+                                stopProgressPolling()
+                                listener.onOfflineCompletion()
+                            }
+                        }
+                    }
+
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        if (isPlaying) {
+                            startProgressPolling()
+                        } else {
+                            stopProgressPolling()
+                        }
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        stopProgressPolling()
+                        hasNotifiedPrepared = false
+                        listener.onOfflineError("Không thể phát tệp âm thanh này.")
+                    }
+                })
+            }
+            .also { exoPlayer = it }
+    }
 
     fun load(uriString: String, autoPlay: Boolean) {
         currentUri = uriString
         currentRemoteUrl = null
-        preparePlayer(autoPlay) { player ->
-            player.setDataSource(context, Uri.parse(uriString))
-        }
+        val item = MediaItem.fromUri(Uri.parse(uriString))
+        prepareItem(item, autoPlay)
     }
 
     fun loadRemoteUrl(streamUrl: String, autoPlay: Boolean) {
         currentRemoteUrl = streamUrl
         currentUri = null
-        preparePlayer(autoPlay) { player ->
-            player.setDataSource(streamUrl)
-        }
+        val isHls = streamUrl.contains(".m3u8", ignoreCase = true) ||
+            streamUrl.contains("/hls", ignoreCase = true)
+        val item = MediaItem.Builder()
+            .setUri(streamUrl)
+            .apply {
+                if (isHls) setMimeType(MimeTypes.APPLICATION_M3U8)
+            }
+            .build()
+        prepareItem(item, autoPlay)
     }
 
-    private fun preparePlayer(autoPlay: Boolean, setSource: (MediaPlayer) -> Unit) {
-        playOnPrepared = autoPlay
-        isPrepared = false
-        releasePlayer()
-
-        val player = MediaPlayer().apply {
-            setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build()
-            )
-            setOnPreparedListener { mp ->
-                isPrepared = true
-                val dur = mp.duration.coerceAtLeast(0).toLong()
-                listener.onOfflinePrepared(dur)
-                if (playOnPrepared) {
-                    mp.start()
-                    startProgressPolling()
-                }
+    private fun prepareItem(item: MediaItem, autoPlay: Boolean) {
+        scope.launch(Dispatchers.Main.immediate) {
+            stopProgressPolling()
+            hasNotifiedPrepared = false
+            runCatching {
+                val player = getOrCreatePlayer()
+                player.setMediaItem(item)
+                player.playWhenReady = autoPlay
+                player.prepare()
+            }.onFailure {
+                listener.onOfflineError("Không thể mở tệp âm thanh đã chọn.")
             }
-            setOnCompletionListener {
-                stopProgressPolling()
-                listener.onOfflineCompletion()
-            }
-            setOnErrorListener { _, _, _ ->
-                stopProgressPolling()
-                isPrepared = false
-                listener.onOfflineError("Không thể phát tệp âm thanh này.")
-                true
-            }
-        }
-        mediaPlayer = player
-        runCatching {
-            setSource(player)
-            player.prepareAsync()
-        }.onFailure {
-            releasePlayer()
-            listener.onOfflineError("Không thể mở tệp âm thanh đã chọn.")
         }
     }
 
     fun play() {
-        val player = mediaPlayer
-        if (player == null) {
-            currentUri?.let { load(it, autoPlay = true) }
-                ?: currentRemoteUrl?.let { loadRemoteUrl(it, autoPlay = true) }
-            return
-        }
-        if (isPrepared && !player.isPlaying) {
-            player.start()
-            startProgressPolling()
-        } else {
-            playOnPrepared = true
+        scope.launch(Dispatchers.Main.immediate) {
+            val player = exoPlayer
+            if (player == null) {
+                currentUri?.let { load(it, autoPlay = true) }
+                    ?: currentRemoteUrl?.let { loadRemoteUrl(it, autoPlay = true) }
+                return@launch
+            }
+            if (player.playbackState == Player.STATE_IDLE) {
+                player.prepare()
+            }
+            player.playWhenReady = true
+            player.play()
         }
     }
 
     fun pause() {
-        playOnPrepared = false
-        stopProgressPolling()
-        runCatching {
-            if (isPrepared && mediaPlayer?.isPlaying == true) {
-                mediaPlayer?.pause()
-            }
+        scope.launch(Dispatchers.Main.immediate) {
+            stopProgressPolling()
+            exoPlayer?.playWhenReady = false
+            exoPlayer?.pause()
         }
     }
 
     fun seekToRatio(ratio: Float) {
-        val player = mediaPlayer ?: return
-        if (!isPrepared) return
-        val dur = player.duration
-        if (dur > 0) {
-            val target = (dur * ratio.coerceIn(0f, 1f)).toInt()
+        scope.launch(Dispatchers.Main.immediate) {
+            val player = exoPlayer ?: return@launch
+            val dur = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: return@launch
+            val target = (dur * ratio.coerceIn(0f, 1f)).toLong()
             player.seekTo(target)
-            listener.onOfflineProgress(target.toLong(), dur.toLong())
+            listener.onOfflineProgress(target, dur)
         }
     }
 
     fun restartAndPlay() {
-        val player = mediaPlayer
-        if (player != null && isPrepared) {
-            player.seekTo(0)
-            player.start()
-            startProgressPolling()
-        } else {
-            currentUri?.let { load(it, autoPlay = true) }
-                ?: currentRemoteUrl?.let { loadRemoteUrl(it, autoPlay = true) }
+        scope.launch(Dispatchers.Main.immediate) {
+            val player = exoPlayer
+            if (player != null) {
+                player.seekTo(0L)
+                player.playWhenReady = true
+                if (player.playbackState == Player.STATE_IDLE) {
+                    player.prepare()
+                }
+                player.play()
+            } else {
+                currentUri?.let { load(it, autoPlay = true) }
+                    ?: currentRemoteUrl?.let { loadRemoteUrl(it, autoPlay = true) }
+            }
         }
     }
 
     fun stop() {
-        playOnPrepared = false
-        stopProgressPolling()
-        releasePlayer()
+        scope.launch(Dispatchers.Main.immediate) {
+            stopProgressPolling()
+            hasNotifiedPrepared = false
+            runCatching { exoPlayer?.release() }
+            exoPlayer = null
+        }
     }
 
     private fun startProgressPolling() {
         stopProgressPolling()
-        progressJob = scope.launch(Dispatchers.Main) {
+        progressJob = scope.launch(Dispatchers.Main.immediate) {
             while (isActive) {
-                val player = mediaPlayer
-                if (player != null && isPrepared && player.isPlaying) {
-                    val pos = player.currentPosition.coerceAtLeast(0).toLong()
-                    val dur = player.duration.coerceAtLeast(0).toLong()
+                val player = exoPlayer
+                if (player != null && player.isPlaying) {
+                    val pos = player.currentPosition.coerceAtLeast(0L)
+                    val dur = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
                     listener.onOfflineProgress(pos, dur)
                 }
                 delay(250L)
@@ -162,12 +218,6 @@ class OfflineAudioController(
     private fun stopProgressPolling() {
         progressJob?.cancel()
         progressJob = null
-    }
-
-    private fun releasePlayer() {
-        runCatching { mediaPlayer?.release() }
-        mediaPlayer = null
-        isPrepared = false
     }
 
     fun extractMetadata(uri: Uri): Pair<String, Long> {

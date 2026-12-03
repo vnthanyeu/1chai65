@@ -46,7 +46,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.model.RightViewMode
@@ -127,14 +126,6 @@ fun Chai65RootScreen(viewModel: MainViewModel = viewModel()) {
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        // Lazy fallback SoundCloud Widget WebView host (only mounted if native stream resolution fails)
-        if (playerState.useWebViewFallback) {
-            AndroidView(
-                factory = { viewModel.getOrCreateSoundCloudWebView() },
-                modifier = Modifier.size(1.dp)
-            )
-        }
-
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
