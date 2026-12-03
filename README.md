@@ -1,5 +1,5 @@
 ### 📲 Tải ứng dụng cho Android
-👉 **[Bấm vào đây để tải 1chai65 (Bản mới nhất)](https://github.com/releases/download/latest/1chai65-latest.apk)**
+👉 **[Bấm vào đây để tải 1chai65 (Bản mới nhất)](https://github.com/vnthanyeu/1chai65/releases/download/latest/1chai65-latest.apk)**
 
  
 
