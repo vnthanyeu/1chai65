@@ -1,3 +1,9 @@
+### 📲 Tải ứng dụng cho Android
+👉 **[Bấm vào đây để tải 1chai65.apk (v1.0 - 16.8 MB)](https://github.com/vnthanyeu/1chai65/releases/download/v1.0/1chai65.apk)**
+ 
+
+*(Lưu ý: Khi cài đặt trên điện thoại Android, nếu máy hỏi xác nhận nguồn không xác định, hãy chọn **"Vẫn cài đặt"**).*
+
 # 1chai65 - Chill Music Player (Android)
 
 Native Android application rewritten in Kotlin and Jetpack Compose from the original `1chai65` web music player and realtime chat room.
