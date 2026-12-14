@@ -2256,7 +2256,7 @@ const mine = uid === myId, peer = mine ? to : uid;
 if (!peer || peer === myId) return;
 const pe = ensurePeer(peer, mine ? String(p.tn || '?').slice(0, 16) : uname);
 chatMessage({ id: uid, u: uname, m, ad: !!p.ad }, tMs, pe.log);
-if (!mine && live && activeChat !== peer) { pe.unread++; showToast(💬 ${uname}: ${m.slice(0, 40)}); }
+if (!mine && live && activeChat !== peer) { pe.unread++; showToast(`💬 ${uname}: ${m.slice(0, 40)}); }
 renderTabs();
 }
 function closeUserMenu() { const m = chatPanel.querySelector('.u-menu'); if (m) m.remove(); }
@@ -2295,7 +2295,7 @@ chatDot.className = 'chat-dot' + (state ? ' ' + state : '');
 function updateOnline() {
 if (playerContainer.classList.contains('chat-open')) resolveDupNick();
 const list = onlineList();
-chatOnline.textContent = ${list.length} online;
+chatOnline.textContent =` ${list.length} online`;
 if (!playerContainer.classList.contains('chat-open')) return;
 const sig = list.map(u => u.id + ':' + u.n + (u.ad ? '*' : '')).join('|');
 if (sig === lastUserSig) return;
@@ -2338,7 +2338,7 @@ d.className = 'chat-msg' + (p.id === myId ? ' me' : '');
 const t = new Date(tMs);
 const time = document.createElement('span');
 time.className = 'c-time';
-time.textContent = ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')};
+time.textContent =` ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
 const nick = document.createElement('span');
 nick.className = 'c-nick';
 nick.style.color = nickColor(p.u || '?');
@@ -2368,9 +2368,9 @@ const m = String(p.m || '').slice(0, 300);
 if (!m.trim()) return;
 chatMessage({ id: uid, u: uname, m, ad: !!p.ad }, tMs);
 } else if (p.t === 'join' && live && uid !== myId) {
-chatSystem(${uname} vào phòng);
+chatSystem(`${uname} vào phòng`);
 } else if (p.t === 'leave' && live && uid !== myId) {
-chatSystem(${uname} đã rời phòng);
+chatSystem(`${uname} đã rời phòng`);
 }
 updateOnline();
 }
@@ -2412,7 +2412,7 @@ setChatStatus('');
 }
 function openChat() {
 const left = banUntil() - Date.now();
-if (left > 0) { showToast(Bạn đang bị cấm vào phòng chat thêm ${Math.ceil(left / 60000)} phút); return; }
+if (left > 0) { showToast(`Bạn đang bị cấm vào phòng chat thêm ${Math.ceil(left / 60000)} phút`); return; }
 playerContainer.classList.add('chat-open');
 chatBtn.classList.add('active');
 if (!chatLog.children.length) chatSystem('Chào mừng đến phòng chat chung! Mọi người trong phòng đều thấy tin nhắn của bạn.');
