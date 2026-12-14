@@ -3,9 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>1chai65 - Chill Music Player & Meebo Chat</title>
-  <style>
-
+  <title>1chai65 - Chill Music Player</title>
+    <link rel="manifest" href="manifest.json">
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+</script>
+<style>
     :root {
       --neon-pink: #ff2e88;
       --neon-cyan: #00f5d4;
@@ -804,7 +809,8 @@
       }
       .left-panel { min-height: 0; overflow-y: auto; scrollbar-width: none; }
       .left-panel::-webkit-scrollbar { display: none; }
-      .right-panel { min-height: 0; }
+      .right-panel { min-height: 0; display: flex; flex-direction: column; }
+      .right-panel > .social-footer { flex-shrink: 0; }
       .song-list { flex: 1 1 auto; min-height: 0; max-height: none; }
     }
 
@@ -863,526 +869,651 @@
       .song-list { max-height: 60vh; }
     }
   
-
-    /* ===== Tích hợp Phòng chat Meebo vào 1chai65 Player ===== */
-    .player-container {
-      max-width: min(1320px, 100%);
-      grid-template-columns: 0.95fr 1.1fr 340px;
-      transition: max-width 0.25s ease, grid-template-columns 0.25s ease;
-    }
-
-    .player-container.chat-hidden {
-      max-width: min(980px, 100%);
-      grid-template-columns: 1fr 1.25fr;
-    }
-
-    .player-container.chat-hidden .meebo-dock {
+    /* ===== Khung Room Chat Online nằm bên trong trình phát nhạc ===== */
+    .right-chat-view {
       display: none;
-    }
-
-    .bottom-ticker {
-      max-width: min(1320px, 100%);
-      transition: max-width 0.25s ease;
-    }
-
-    .player-container.chat-hidden + .bottom-ticker {
-      max-width: min(980px, 100%);
-    }
-
-    .social-btn.chat-toggle-btn.active {
-      background: rgba(255, 46, 136, 0.24);
-      border-color: var(--neon-pink);
-      color: #fff;
-      box-shadow: 0 0 12px rgba(255, 46, 136, 0.45);
-    }
-
-    .meebo-dock {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-      min-height: 0;
-      height: 100%;
-      border-radius: 18px;
+      flex: 1 1 auto;
+      min-height: 240px;
+      border-radius: 16px;
       overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.14);
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
       background: #ffffff;
-      color: #1e293b;
-      font-family: Tahoma, Arial, sans-serif;
     }
-
-    .meebo-dock * {
-      font-family: Tahoma, Arial, sans-serif;
+    .right-panel.chat-mode .right-chat-view {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
     }
-
-    @media (max-width: 1080px) and (min-width: 769px) {
-      .player-container {
-        grid-template-columns: 1fr 1fr;
-        max-height: none;
-      }
-      .meebo-dock {
-        grid-column: 1 / -1;
-        height: 430px;
-      }
-      .player-container.chat-hidden {
-        grid-template-columns: 1fr 1.25fr;
-      }
+    .right-panel.chat-mode > .social-footer {
+      flex-shrink: 0;
     }
-
-    @media (max-width: 768px) {
-      .player-container,
-      .player-container.chat-hidden {
-        grid-template-columns: 1fr;
-      }
-      .meebo-dock {
-        height: 460px;
-      }
-    }
-
-    /* Scoped Meebo Chat CSS */
-    
-  
-  
-  .app {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    height: 100%;
-    background: #ffffff;
-  }
-  /* Header */
-  .header {
-    background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
-    color: #fff;
-    padding: 8px 10px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    border-bottom: 1px solid #1e40af;
-    flex-shrink: 0;
-  }
-  .header-left {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-  }
-  .status-dot {
-    width: 9px; height: 9px;
-    border-radius: 50%;
-    background: #4ade80;
-    box-shadow: 0 0 6px #4ade80;
-    flex-shrink: 0;
-  }
-  .room-title {
-    font-weight: bold;
-    font-size: 13px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .online-badge {
-    background: rgba(255,255,255,0.2);
-    padding: 2px 6px;
-    border-radius: 10px;
-    font-size: 11px;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex-shrink: 0;
-  }
-  .h-btn {
-    background: rgba(255,255,255,0.18);
-    border: 1px solid rgba(255,255,255,0.3);
-    color: #fff;
-    padding: 3px 7px;
-    border-radius: 4px;
-    font-size: 11px;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .h-btn:hover { background: rgba(255,255,255,0.3); }
-
-  /* Room Tabs */
-  .room-tabs {
-    display: flex;
-    background: #e2e8f0;
-    border-bottom: 1px solid #cbd5e1;
-    padding: 4px 6px 0;
-    gap: 4px;
-    flex-shrink: 0;
-    overflow-x: auto;
-  }
-  .room-tab {
-    padding: 5px 10px;
-    background: #cbd5e1;
-    border: 1px solid #94a3b8;
-    border-bottom: none;
-    border-radius: 6px 6px 0 0;
-    font-size: 11px;
-    font-weight: bold;
-    color: #334155;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .room-tab.active {
-    background: #ffffff;
-    color: #1d4ed8;
-    border-color: #cbd5e1;
-    position: relative;
-    top: 1px;
-  }
-
-  /* PM Banner */
-  .pm-banner {
-    display: none;
-    background: #fef3c7;
-    border-bottom: 1px solid #f59e0b;
-    padding: 5px 10px;
-    font-size: 12px;
-    color: #92400e;
-    align-items: center;
-    justify-content: space-between;
-    flex-shrink: 0;
-  }
-  .pm-banner.active { display: flex; }
-  .pm-close {
-    background: #f59e0b;
-    color: #fff;
-    border: none;
-    border-radius: 4px;
-    padding: 2px 7px;
-    font-size: 11px;
-    cursor: pointer;
-  }
-
-  /* Main Body */
-  .main {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    position: relative;
-  }
-  .chat-col {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .messages {
-    flex: 1;
-    padding: 10px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    background: #ffffff;
-  }
-  .msg {
-    line-height: 1.4;
-    word-wrap: break-word;
-    font-size: 13px;
-  }
-  .msg.system {
-    color: #64748b;
-    font-style: italic;
-    font-size: 12px;
-    background: #f8fafc;
-    padding: 4px 8px;
-    border-radius: 4px;
-    border-left: 3px solid #94a3b8;
-  }
-  .msg.buzz {
-    color: #dc2626;
-    font-weight: bold;
-    background: #fef2f2;
-    padding: 4px 8px;
-    border-radius: 4px;
-    border-left: 3px solid #dc2626;
-  }
-  .msg.pm {
-    background: #fffbeb;
-    padding: 4px 8px;
-    border-radius: 4px;
-    border-left: 3px solid #f59e0b;
-  }
-  .msg-time {
-    color: #94a3b8;
-    font-size: 10px;
-    margin-right: 4px;
-  }
-  .msg-author {
-    font-weight: bold;
-    cursor: pointer;
-  }
-  .msg-author:hover { text-decoration: underline; }
-  .badge-admin {
-    background: #dc2626;
-    color: #fff;
-    font-size: 9px;
-    padding: 1px 4px;
-    border-radius: 3px;
-    margin-right: 3px;
-    vertical-align: middle;
-  }
-  .badge-mod {
-    background: #059669;
-    color: #fff;
-    font-size: 9px;
-    padding: 1px 4px;
-    border-radius: 3px;
-    margin-right: 3px;
-    vertical-align: middle;
-  }
-  .chat-img {
-    max-width: 180px;
-    max-height: 140px;
-    border-radius: 6px;
-    border: 1px solid #cbd5e1;
-    margin-top: 4px;
-    display: block;
-    cursor: pointer;
-  }
-
-  /* Users Sidebar (Drawer on small widget) */
-  .users-sidebar {
-    width: 135px;
-    background: #f8fafc;
-    border-left: 1px solid #cbd5e1;
-    display: flex;
-    flex-direction: column;
-    flex-shrink: 0;
-  }
-  .users-header {
-    padding: 6px 8px;
-    font-size: 11px;
-    font-weight: bold;
-    color: #475569;
-    background: #e2e8f0;
-    border-bottom: 1px solid #cbd5e1;
-    display: flex;
-    justify-content: space-between;
-  }
-  .users-list {
-    flex: 1;
-    overflow-y: auto;
-    padding: 4px;
-  }
-  .user-item {
-    padding: 5px 6px;
-    border-radius: 4px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 12px;
-  }
-  .user-item:hover { background: #e2e8f0; }
-  .user-avatar { font-size: 14px; flex-shrink: 0; }
-  .user-info { min-width: 0; flex: 1; }
-  .user-name {
-    font-weight: bold;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .user-status {
-    font-size: 10px;
-    color: #64748b;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* Responsive compact sidebar */
-  @media (max-width: 1400px) {
-    .users-sidebar {
-      position: absolute;
-      top: 0; right: 0; bottom: 0;
-      width: 170px;
-      z-index: 20;
-      box-shadow: -4px 0 12px rgba(0,0,0,0.15);
+    .right-panel.chat-mode .playlist-meta,
+    .right-panel.chat-mode .song-list {
       display: none;
     }
-    .users-sidebar.open { display: flex; }
-  }
+    @media (max-width: 768px) {
+      .right-chat-view {
+        flex: 0 0 auto;
+        height: 330px;
+        min-height: 240px;
+      }
+    }
+    /* --- Meebo Chat Room Scoped Styles (Synced with Music Player) --- */
+.chat-panel-wrapper {
+  --chat-accent: #ff2e88;
+  --chat-accent-2: #c084fc;
+  --chat-accent-soft: rgba(255, 46, 136, 0.16);
+  --chat-accent-border: rgba(255, 46, 136, 0.42);
+  --chat-accent-glow: rgba(255, 46, 136, 0.35);
+  --chat-header-bg: linear-gradient(135deg, #ff2e88 0%, #831843 100%);
+  --chat-btn-bg: linear-gradient(180deg, #ff2e88 0%, #db2777 100%);
+  --chat-btn-hover: #f43f8e;
+  --chat-link: #ff77b4;
+  --chat-surface: rgba(15, 21, 36, 0.94);
+  --chat-surface-2: rgba(22, 30, 50, 0.92);
+  --chat-surface-3: rgba(10, 15, 27, 0.9);
+  --chat-border: rgba(255, 255, 255, 0.12);
+  --chat-text: #f1f5f9;
+  --chat-muted: #94a3b8;
 
-  /* Toolbar & Input */
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    padding: 4px 6px;
-    background: #f1f5f9;
-    border-top: 1px solid #cbd5e1;
-    flex-wrap: wrap;
-    flex-shrink: 0;
-  }
-  .t-btn {
-    background: #fff;
-    border: 1px solid #cbd5e1;
-    border-radius: 3px;
-    padding: 2px 6px;
-    font-size: 11px;
-    cursor: pointer;
-    color: #334155;
-  }
-  .t-btn:hover { background: #e2e8f0; }
-  .t-btn.active { background: #dbeafe; border-color: #3b82f6; color: #1d4ed8; font-weight: bold; }
-  .color-picker {
-    width: 22px; height: 21px;
-    border: 1px solid #cbd5e1;
-    border-radius: 3px;
-    padding: 0;
-    cursor: pointer;
-    background: #fff;
-  }
-  .sound-label {
-    margin-left: auto;
-    font-size: 11px;
-    color: #475569;
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    cursor: pointer;
-  }
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+  font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+  font-size: 13px;
+  color: var(--chat-text);
+}
 
-  /* Emoji Picker */
-  .emoji-box {
+.chat-panel-wrapper[data-chat-theme="cyan"] {
+  --chat-accent: #00f5d4;
+  --chat-accent-2: #38bdf8;
+  --chat-accent-soft: rgba(0, 245, 212, 0.15);
+  --chat-accent-border: rgba(0, 245, 212, 0.42);
+  --chat-accent-glow: rgba(0, 245, 212, 0.35);
+  --chat-header-bg: linear-gradient(135deg, #0284c7 0%, #0f766e 100%);
+  --chat-btn-bg: linear-gradient(180deg, #06b6d4 0%, #0284c7 100%);
+  --chat-btn-hover: #00d8bc;
+  --chat-link: #5eead4;
+}
+
+.chat-panel-wrapper[data-chat-theme="rainbow"] {
+  --chat-accent: #c084fc;
+  --chat-accent-2: #00f5d4;
+  --chat-accent-soft: rgba(168, 85, 247, 0.18);
+  --chat-accent-border: rgba(192, 132, 252, 0.48);
+  --chat-accent-glow: rgba(168, 85, 247, 0.4);
+  --chat-header-bg: linear-gradient(135deg, #ff2e88 0%, #7c3aed 52%, #0284c7 100%);
+  --chat-btn-bg: linear-gradient(135deg, #ff2e88 0%, #8b5cf6 55%, #06b6d4 100%);
+  --chat-btn-hover: #a855f7;
+  --chat-link: #d8b4fe;
+}
+
+.chat-panel-wrapper[data-chat-theme="white"] {
+  --chat-accent: #f8fafc;
+  --chat-accent-2: #cbd5e1;
+  --chat-accent-soft: rgba(248, 250, 252, 0.15);
+  --chat-accent-border: rgba(248, 250, 252, 0.38);
+  --chat-accent-glow: rgba(248, 250, 252, 0.28);
+  --chat-header-bg: linear-gradient(135deg, #334155 0%, #1e293b 100%);
+  --chat-btn-bg: linear-gradient(180deg, #475569 0%, #334155 100%);
+  --chat-btn-hover: #64748b;
+  --chat-link: #e2e8f0;
+}
+
+.chat-panel-wrapper * { box-sizing: border-box; }
+
+.right-chat-view {
+  border-color: var(--chat-accent-border);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5), 0 0 16px var(--chat-accent-soft);
+  background: var(--chat-surface);
+}
+
+.chat-panel-wrapper .app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--chat-surface);
+  color: var(--chat-text);
+}
+
+/* Header */
+.chat-panel-wrapper .header {
+  background: var(--chat-header-bg);
+  color: #ffffff;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: 1px solid var(--chat-accent-border);
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .header-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.chat-panel-wrapper .status-dot {
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 8px #4ade80;
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .room-title {
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-panel-wrapper .online-badge {
+  background: rgba(11, 17, 30, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .h-btn {
+  background: rgba(11, 17, 30, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: 0.2s;
+}
+.chat-panel-wrapper .h-btn:hover {
+  background: rgba(11, 17, 30, 0.55);
+  border-color: #ffffff;
+}
+
+/* Room Tabs */
+.chat-panel-wrapper .room-tabs {
+  display: flex;
+  background: var(--chat-surface-3);
+  border-bottom: 1px solid var(--chat-border);
+  padding: 5px 8px 0;
+  gap: 5px;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+.chat-panel-wrapper .room-tab {
+  padding: 5px 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--chat-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: 0.2s;
+}
+.chat-panel-wrapper .room-tab:hover {
+  color: var(--chat-text);
+  background: rgba(255, 255, 255, 0.09);
+}
+.chat-panel-wrapper .room-tab.active {
+  background: var(--chat-accent-soft);
+  color: var(--chat-accent);
+  border-color: var(--chat-accent-border);
+  box-shadow: inset 0 2px 0 var(--chat-accent);
+  position: relative;
+  top: 1px;
+}
+
+/* PM Banner */
+.chat-panel-wrapper .pm-banner {
+  display: none;
+  background: var(--chat-accent-soft);
+  border-bottom: 1px solid var(--chat-accent-border);
+  padding: 5px 10px;
+  font-size: 12px;
+  color: var(--chat-text);
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .pm-banner.active { display: flex; }
+.chat-panel-wrapper .pm-close {
+  background: var(--chat-btn-bg);
+  color: #ffffff;
+  border: none;
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Main Body */
+.chat-panel-wrapper .main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.chat-panel-wrapper .chat-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.chat-panel-wrapper .messages {
+  flex: 1;
+  padding: 10px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(11, 17, 30, 0.55);
+}
+.chat-panel-wrapper .messages::-webkit-scrollbar,
+.chat-panel-wrapper .users-list::-webkit-scrollbar,
+.chat-panel-wrapper .emoji-box::-webkit-scrollbar {
+  width: 5px;
+}
+.chat-panel-wrapper .messages::-webkit-scrollbar-thumb,
+.chat-panel-wrapper .users-list::-webkit-scrollbar-thumb,
+.chat-panel-wrapper .emoji-box::-webkit-scrollbar-thumb {
+  background: var(--chat-accent-border);
+  border-radius: 99px;
+}
+
+.chat-panel-wrapper .msg {
+  line-height: 1.45;
+  word-wrap: break-word;
+  font-size: 13px;
+  color: var(--chat-text);
+}
+.chat-panel-wrapper .msg.system {
+  color: var(--chat-muted);
+  font-style: italic;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 5px 8px;
+  border-radius: 6px;
+  border-left: 3px solid var(--chat-accent);
+}
+.chat-panel-wrapper .msg.buzz {
+  color: #fda4af;
+  font-weight: 700;
+  background: rgba(244, 63, 94, 0.14);
+  padding: 5px 8px;
+  border-radius: 6px;
+  border-left: 3px solid #f43f5e;
+}
+.chat-panel-wrapper .msg.pm {
+  background: var(--chat-accent-soft);
+  padding: 5px 8px;
+  border-radius: 6px;
+  border-left: 3px solid var(--chat-accent);
+}
+.chat-panel-wrapper .msg-time {
+  color: var(--chat-muted);
+  font-size: 10px;
+  margin-right: 4px;
+}
+.chat-panel-wrapper .msg-author {
+  font-weight: 700;
+  color: var(--chat-accent) !important;
+  cursor: pointer;
+}
+.chat-panel-wrapper .msg-author:hover { text-decoration: underline; }
+.chat-panel-wrapper .badge-admin {
+  background: #e11d48;
+  color: #fff;
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  margin-right: 3px;
+  vertical-align: middle;
+}
+.chat-panel-wrapper .badge-mod {
+  background: #059669;
+  color: #fff;
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  margin-right: 3px;
+  vertical-align: middle;
+}
+.chat-panel-wrapper .chat-img {
+  max-width: 180px;
+  max-height: 140px;
+  border-radius: 8px;
+  border: 1px solid var(--chat-accent-border);
+  margin-top: 4px;
+  display: block;
+  cursor: pointer;
+}
+
+/* Users Sidebar */
+.chat-panel-wrapper .users-sidebar {
+  width: 136px;
+  background: var(--chat-surface-2);
+  border-left: 1px solid var(--chat-border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .users-header {
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--chat-accent);
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid var(--chat-border);
+  display: flex;
+  justify-content: space-between;
+}
+.chat-panel-wrapper .users-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px;
+}
+.chat-panel-wrapper .user-item {
+  padding: 5px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--chat-text);
+  transition: 0.15s;
+}
+.chat-panel-wrapper .user-item:hover {
+  background: var(--chat-accent-soft);
+}
+.chat-panel-wrapper .user-avatar { font-size: 14px; flex-shrink: 0; }
+.chat-panel-wrapper .user-info { min-width: 0; flex: 1; }
+.chat-panel-wrapper .user-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-panel-wrapper .user-status {
+  font-size: 10px;
+  color: var(--chat-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Responsive compact sidebar */
+@media (max-width: 420px) {
+  .chat-panel-wrapper .users-sidebar {
+    position: absolute;
+    top: 0; right: 0; bottom: 0;
+    width: 170px;
+    z-index: 20;
+    background: #111827;
+    box-shadow: -4px 0 14px rgba(0, 0, 0, 0.55);
     display: none;
-    background: #fff;
-    border-top: 1px solid #cbd5e1;
-    padding: 6px;
-    gap: 4px;
-    flex-wrap: wrap;
-    max-height: 95px;
-    overflow-y: auto;
-    flex-shrink: 0;
   }
-  .emoji-box.open { display: flex; }
-  .emoji-item {
-    cursor: pointer;
-    padding: 3px 5px;
-    border-radius: 4px;
-    font-size: 15px;
-  }
-  .emoji-item:hover { background: #e2e8f0; }
+  .chat-panel-wrapper .users-sidebar.open { display: flex; }
+}
 
-  .input-area {
-    display: flex;
-    padding: 6px;
-    gap: 6px;
-    background: #f8fafc;
-    border-top: 1px solid #cbd5e1;
-    flex-shrink: 0;
-  }
-  .chat-input {
-    flex: 1;
-    border: 1px solid #94a3b8;
-    border-radius: 4px;
-    padding: 6px 8px;
-    font-size: 13px;
-    font-family: inherit;
-    outline: none;
-  }
-  .chat-input:focus { border-color: #2563eb; }
-  .send-btn {
-    background: linear-gradient(180deg, #3b82f6, #1d4ed8);
-    color: #fff;
-    border: 1px solid #1e40af;
-    border-radius: 4px;
-    padding: 0 12px;
-    font-weight: bold;
-    font-size: 12px;
-    cursor: pointer;
-  }
-  .send-btn:hover { background: #1d4ed8; }
+/* Toolbar & Input */
+.chat-panel-wrapper .toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px;
+  background: var(--chat-surface-2);
+  border-top: 1px solid var(--chat-border);
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .t-btn {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 11px;
+  cursor: pointer;
+  color: var(--chat-text);
+  transition: 0.15s;
+}
+.chat-panel-wrapper .t-btn:hover {
+  background: var(--chat-accent-soft);
+  border-color: var(--chat-accent-border);
+  color: var(--chat-accent);
+}
+.chat-panel-wrapper .t-btn.active {
+  background: var(--chat-accent-soft);
+  border-color: var(--chat-accent);
+  color: var(--chat-accent);
+  font-weight: 700;
+}
+.chat-panel-wrapper .color-picker {
+  width: 22px; height: 21px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 5px;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+}
+.chat-panel-wrapper .sound-label {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--chat-muted);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.chat-panel-wrapper .sound-label input {
+  accent-color: var(--chat-accent);
+}
 
-  /* Modals / Popovers */
-  .modal-backdrop {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(15,23,42,0.5);
-    z-index: 50;
-    align-items: center;
-    justify-content: center;
-    padding: 12px;
-  }
-  .modal-backdrop.open { display: flex; }
-  .modal {
-    background: #fff;
-    border-radius: 8px;
-    width: 100%;
-    max-width: 310px;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.3);
-    overflow: hidden;
-  }
-  .modal-head {
-    background: #1d4ed8;
-    color: #fff;
-    padding: 8px 12px;
-    font-weight: bold;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .modal-body {
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .modal-body label { font-size: 11px; font-weight: bold; color: #475569; }
-  .modal-body input, .modal-body select {
-    width: 100%;
-    padding: 6px 8px;
-    border: 1px solid #cbd5e1;
-    border-radius: 4px;
-    font-size: 12px;
-  }
-  .modal-foot {
-    padding: 8px 12px;
-    background: #f1f5f9;
-    display: flex;
-    justify-content: flex-end;
-    gap: 6px;
-  }
-  .action-btn {
-    width: 100%;
-    padding: 7px 10px;
-    border: 1px solid #cbd5e1;
-    border-radius: 5px;
-    background: #f8fafc;
-    text-align: left;
-    cursor: pointer;
-    font-size: 12px;
-    font-weight: bold;
-  }
-  .action-btn:hover { background: #e2e8f0; }
-  .action-btn.danger { color: #dc2626; border-color: #fecaca; background: #fef2f2; }
+/* Emoji Picker */
+.chat-panel-wrapper .emoji-box {
+  display: none;
+  background: var(--chat-surface-2);
+  border-top: 1px solid var(--chat-border);
+  padding: 6px;
+  gap: 4px;
+  flex-wrap: wrap;
+  max-height: 95px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .emoji-box.open { display: flex; }
+.chat-panel-wrapper .emoji-item {
+  cursor: pointer;
+  padding: 3px 5px;
+  border-radius: 5px;
+  font-size: 15px;
+}
+.chat-panel-wrapper .emoji-item:hover { background: var(--chat-accent-soft); }
 
-  /* Buzz shake animation */
-  @keyframes buzzShake {
-    0%, 100% { transform: translate(0, 0); }
-    15% { transform: translate(-6px, -4px); }
-    30% { transform: translate(6px, 4px); }
-    45% { transform: translate(-6px, 4px); }
-    60% { transform: translate(6px, -4px); }
-    75% { transform: translate(-4px, 2px); }
-  }
-  .shake { animation: buzzShake 0.45s ease-in-out; }
+.chat-panel-wrapper .input-area {
+  display: flex;
+  padding: 7px;
+  gap: 6px;
+  background: var(--chat-surface-3);
+  border-top: 1px solid var(--chat-border);
+  flex-shrink: 0;
+}
+.chat-panel-wrapper .chat-input {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--chat-text);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  transition: 0.2s;
+}
+.chat-panel-wrapper .chat-input::placeholder {
+  color: var(--chat-muted);
+}
+.chat-panel-wrapper .chat-input:focus {
+  border-color: var(--chat-accent);
+  box-shadow: 0 0 0 2px var(--chat-accent-soft);
+}
+.chat-panel-wrapper .send-btn {
+  background: var(--chat-btn-bg);
+  color: #ffffff;
+  border: 1px solid var(--chat-accent-border);
+  border-radius: 8px;
+  padding: 0 14px;
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+  box-shadow: 0 0 12px var(--chat-accent-soft);
+  transition: 0.2s;
+}
+.chat-panel-wrapper .send-btn:hover {
+  background: var(--chat-btn-hover);
+  box-shadow: 0 0 16px var(--chat-accent-glow);
+}
 
+/* Modals / Popovers synced with chat theme */
+.modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 11, 20, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 50;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.modal-backdrop.open { display: flex; }
+.modal {
+  background: #141c2f;
+  color: #f1f5f9;
+  border: 1px solid var(--chat-accent-border, rgba(255, 46, 136, 0.42));
+  border-radius: 12px;
+  width: 100%;
+  max-width: 310px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+.modal-head {
+  background: var(--chat-header-bg, linear-gradient(135deg, #ff2e88 0%, #831843 100%));
+  color: #fff;
+  padding: 9px 12px;
+  font-weight: 700;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.modal-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.modal-body label { font-size: 11px; font-weight: 600; color: #94a3b8; }
+.modal-body input, .modal-body select {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  font-size: 12px;
+  outline: none;
+}
+.modal-body input:focus, .modal-body select:focus {
+  border-color: var(--chat-accent, #ff2e88);
+}
+.modal-body select option {
+  background: #141c2f;
+  color: #ffffff;
+}
+.modal-foot {
+  padding: 8px 12px;
+  background: rgba(10, 15, 27, 0.75);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.modal-foot .t-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: #e2e8f0;
+  cursor: pointer;
+}
+.modal-foot .send-btn {
+  background: var(--chat-btn-bg, linear-gradient(180deg, #ff2e88 0%, #db2777 100%));
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.action-btn {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f1f5f9;
+  text-align: left;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  transition: 0.15s;
+}
+.action-btn:hover {
+  background: var(--chat-accent-soft, rgba(255, 46, 136, 0.16));
+  border-color: var(--chat-accent-border, rgba(255, 46, 136, 0.42));
+}
+.action-btn.danger {
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.4);
+  background: rgba(244, 63, 94, 0.12);
+}
 
-  </style>
+/* Buzz shake animation */
+@keyframes buzzShake {
+  0%, 100% { transform: translate(0, 0); }
+  15% { transform: translate(-6px, -4px); }
+  30% { transform: translate(6px, 4px); }
+  45% { transform: translate(-6px, 4px); }
+  60% { transform: translate(6px, -4px); }
+  75% { transform: translate(-4px, 2px); }
+}
+.shake { animation: buzzShake 0.45s ease-in-out; }
+
+</style>
 </head>
 <body>
-<!-- Khung SoundCloud chạy ngầm -->
+
+  <!-- Khung SoundCloud chạy ngầm -->
   <iframe
     id="sc-widget"
     class="hidden-sc-widget"
@@ -1405,6 +1536,10 @@
 
           <button type="button" class="upload-btn secondary" id="offlineBtn" title="Chọn nhạc có sẵn trong máy (không cần mạng)">
             <span id="offlineBtnText">Nhạc offline</span>
+          </button>
+
+          <button type="button" class="upload-btn secondary" id="roomChatBtn" title="Mở Chat online ngay trong trình phát nhạc">
+            <span>Chat online</span>
           </button>
           <input type="file" id="offlineInput" accept="audio/*" multiple hidden />
 
@@ -1504,51 +1639,9 @@
         </li>
       </ul>
 
-      <!-- Góc dưới bên phải: 4 nút Chia sẻ, Facebook, TikTok, Zalo -->
-      <div class="social-footer">
-        <button type="button" class="social-btn chat-toggle-btn active" id="toggleMeeboBtn" title="Bật / Tắt phòng chat Meebo">
-          <svg class="icon-stroke" style="width:13px;height:13px;" viewBox="0 0 24 24">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-          </svg>
-          <span>Phòng chat</span>
-        </button>
-
-        <button class="social-btn" id="shareWebBtn" title="Chia sẻ trang web">
-          <svg class="icon-stroke" style="width:13px;height:13px;" viewBox="0 0 24 24">
-            <circle cx="18" cy="5" r="3"></circle>
-            <circle cx="6" cy="12" r="3"></circle>
-            <circle cx="18" cy="19" r="3"></circle>
-            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-          </svg>
-          <span>Chia sẻ</span>
-        </button>
-
-        <a class="social-btn fb" href="https://web.facebook.com/qtksnb" target="_blank" rel="noopener noreferrer" title="Trang cá nhân Facebook">
-          <svg class="icon-svg" style="width:13px;height:13px;" viewBox="0 0 24 24">
-            <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>
-          </svg>
-          <span>Facebook</span>
-        </a>
-
-        <a class="social-btn tt" href="https://www.tiktok.com/@1chai65" target="_blank" rel="noopener noreferrer" title="Kênh TikTok 1chai65">
-          <svg class="icon-svg" style="width:13px;height:13px;" viewBox="0 0 24 24">
-            <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/>
-          </svg>
-          <span>TikTok</span>
-        </a>
-
-        <a class="social-btn zl" href="https://zalo.me/0987196074" target="_blank" rel="noopener noreferrer" title="Liên hệ Zalo">
-          <svg class="icon-svg" style="width:13px;height:13px;" viewBox="0 0 24 24">
-            <path d="M12 2C6.48 2 2 6.03 2 11c0 2.75 1.38 5.21 3.55 6.86L4.5 22l4.53-1.81c.95.26 1.95.41 2.97.41 5.52 0 10-4.03 10-9S17.52 2 12 2zm-2.4 11.5H6.2v-1.2l2.35-3.1H6.3V8h3.3v1.15L7.25 12.3h2.35v1.2zm2.8 0h-1.3V8h1.3v5.5zm4.5 0h-3.1V8h1.3v4.3h1.8v1.2z"/>
-          </svg>
-          <span>Zalo</span>
-        </a>
-      </div>
-    </div>
-
-    <!-- Cột 3: Phòng chat Meebo -->
-    <div class="meebo-dock" id="meeboDock">
+      <!-- Khung Room Chat Online nằm bên trong trình phát nhạc -->
+      <div class="right-chat-view" id="rightChatView">
+        <div class="chat-panel-wrapper" id="chatPanelWrapper" data-chat-theme="pink">
       <div class="app" id="appRoot">
   <!-- Header -->
   <div class="header">
@@ -1656,8 +1749,42 @@
     <div class="modal-body" id="actUserBody"></div>
   </div>
 </div>
+      </div>
 
-<!-- Firebase SDK (Compat for seamless background sync) -->
+      <!-- Góc dưới bên phải: 4 nút Chia sẻ, Facebook, TikTok, Zalo -->
+      <div class="social-footer">
+        <button class="social-btn" id="shareWebBtn" title="Chia sẻ trang web">
+          <svg class="icon-stroke" style="width:13px;height:13px;" viewBox="0 0 24 24">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+          <span>Chia sẻ</span>
+        </button>
+
+        <a class="social-btn fb" href="https://web.facebook.com/qtksnb" target="_blank" rel="noopener noreferrer" title="Trang cá nhân Facebook">
+          <svg class="icon-svg" style="width:13px;height:13px;" viewBox="0 0 24 24">
+            <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>
+          </svg>
+          <span>Facebook</span>
+        </a>
+
+        <a class="social-btn tt" href="https://www.tiktok.com/@1chai65" target="_blank" rel="noopener noreferrer" title="Kênh TikTok 1chai65">
+          <svg class="icon-svg" style="width:13px;height:13px;" viewBox="0 0 24 24">
+            <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/>
+          </svg>
+          <span>TikTok</span>
+        </a>
+
+        <a class="social-btn zl" href="https://zalo.me/0987196074" target="_blank" rel="noopener noreferrer" title="Liên hệ Zalo">
+          <svg class="icon-svg" style="width:13px;height:13px;" viewBox="0 0 24 24">
+            <path d="M12 2C6.48 2 2 6.03 2 11c0 2.75 1.38 5.21 3.55 6.86L4.5 22l4.53-1.81c.95.26 1.95.41 2.97.41 5.52 0 10-4.03 10-9S17.52 2 12 2zm-2.4 11.5H6.2v-1.2l2.35-3.1H6.3V8h3.3v1.15L7.25 12.3h2.35v1.2zm2.8 0h-1.3V8h1.3v5.5zm4.5 0h-3.1V8h1.3v4.3h1.8v1.2z"/>
+          </svg>
+          <span>Zalo</span>
+        </a>
+      </div>
     </div>
   </div>
 
@@ -1669,11 +1796,8 @@
   <audio id="audioPlayer" crossorigin="anonymous"></audio>
 
   <script src="https://w.soundcloud.com/player/api.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-
   <script>
-const thumbColors = [
+    const thumbColors = [
       "linear-gradient(135deg,#ff2e88,#7928ca)",
       "linear-gradient(135deg,#00f5d4,#0284c7)",
       "linear-gradient(135deg,#f59e0b,#ef4444)",
@@ -1891,12 +2015,40 @@ const thumbColors = [
       }
     });
 
-    // Đổi màu sóng nhạc
+    const chatPanelWrapper = document.getElementById('chatPanelWrapper');
+    const themeDefaultTextColors = {
+      pink: '#ff85b8',
+      cyan: '#67e8f9',
+      rainbow: '#d8b4fe',
+      white: '#f8fafc'
+    };
+
+    function applyChatTheme(theme) {
+      if (chatPanelWrapper) {
+        chatPanelWrapper.setAttribute('data-chat-theme', theme);
+      }
+      document.querySelectorAll('.modal-backdrop').forEach(m => {
+        m.setAttribute('data-chat-theme', theme);
+      });
+      if (typeof fmt !== 'undefined') {
+        const picker = document.getElementById('colorPicker');
+        if (!picker || !picker.dataset.userPicked) {
+          fmt.color = themeDefaultTextColors[theme] || '#ff85b8';
+          if (picker) {
+            const hexMap = { pink: '#ff2e88', cyan: '#00f5d4', rainbow: '#c084fc', white: '#ffffff' };
+            picker.value = hexMap[theme] || '#ff2e88';
+          }
+        }
+      }
+    }
+
+    // Đổi màu sóng nhạc & đồng bộ màu khung chat
     document.querySelectorAll('.color-dot-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.color-dot-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         waveTheme = btn.dataset.theme;
+        applyChatTheme(waveTheme);
       });
     });
 
@@ -2229,8 +2381,9 @@ const thumbColors = [
     }
 
     function updateSourceButtons() {
-      onlineBtn.classList.toggle('active', !offlineMode);
-      offlineBtn.classList.toggle('active', offlineMode);
+      onlineBtn.classList.toggle('active', !isChatOpen && !offlineMode);
+      offlineBtn.classList.toggle('active', !isChatOpen && offlineMode);
+      roomChatBtn.classList.toggle('active', isChatOpen);
       clearOfflineBtn.hidden = !(offlineMode && savedTracks.length);
       offlineBtnText.textContent = savedTracks.length
         ? (offlineMode ? `Nhạc offline (${savedTracks.length}) +` : `Nhạc offline (${savedTracks.length})`)
@@ -2285,11 +2438,38 @@ const thumbColors = [
       if (message) showToast(message);
     }
 
-    // Nút Nhạc offline: có nhạc đã lưu -> phát luôn; đang ở offline -> chọn thêm; chưa có -> chọn file
+    const rightPanelEl = document.querySelector('.right-panel');
+    const rightPanelTitleEl = rightPanelEl.querySelector('.playlist-header h2');
+    const roomChatBtn = document.getElementById('roomChatBtn');
+    let isChatOpen = false;
+
+    function setChatView(open) {
+      isChatOpen = open;
+      rightPanelEl.classList.toggle('chat-mode', open);
+      roomChatBtn.classList.toggle('active', open);
+      onlineBtn.classList.toggle('active', !open && !offlineMode);
+      offlineBtn.classList.toggle('active', !open && offlineMode);
+      rightPanelTitleEl.textContent = open ? 'Chat online' : 'Now Playing';
+      modeStatus.style.display = open ? 'none' : '';
+      if (open) {
+        const msgBox = document.getElementById('messages');
+        if (msgBox) msgBox.scrollTop = msgBox.scrollHeight;
+      }
+    }
+
+    roomChatBtn.addEventListener('click', () => {
+      setChatView(!isChatOpen);
+    });
+
+    // Nút Nhạc offline: nếu đang mở Room Chat thì quay lại danh sách nhạc; có nhạc đã lưu -> phát luôn; chưa có -> chọn file
     offlineBtn.addEventListener('click', () => {
+      const wasChat = isChatOpen;
+      if (wasChat) setChatView(false);
       if (!offlineMode && savedTracks.length) {
         enterOffline(0, true);
         showToast(`Đã mở ${savedTracks.length} bài offline đã lưu`);
+      } else if (offlineMode && wasChat) {
+        updateSourceButtons();
       } else {
         offlineInput.click();
       }
@@ -2297,8 +2477,11 @@ const thumbColors = [
 
     // Nút Nhạc online
     onlineBtn.addEventListener('click', () => {
+      const wasChat = isChatOpen;
+      if (wasChat) setChatView(false);
       if (!offlineMode) {
-        showToast('Đang ở chế độ nhạc online');
+        updateSourceButtons();
+        if (!wasChat) showToast('Đang ở chế độ nhạc online');
         return;
       }
       goOnline('Đã chuyển sang nhạc online');
@@ -2419,34 +2602,28 @@ const thumbColors = [
     updateModeUI();
     renderVisualizer();
     loadSavedTracks();
-
-    // Bật / tắt khung phòng chat Meebo
-    const playerContainerEl = document.querySelector('.player-container');
-    const toggleMeeboBtn = document.getElementById('toggleMeeboBtn');
-    if (toggleMeeboBtn && playerContainerEl) {
-      toggleMeeboBtn.addEventListener('click', () => {
-        const isHidden = playerContainerEl.classList.toggle('chat-hidden');
-        toggleMeeboBtn.classList.toggle('active', !isHidden);
-      });
-    }
   </script>
 
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script>
-// =========================================================================
+  // =========================================================================
   // CẤU HÌNH BẢO MẬT & KẾT NỐI ONLINE NGẦM
   // =========================================================================
   const ADMIN_SECRET_COMMAND = "/admin hoilamgi";
 
-  // Dán thông tin Firebase Realtime Database của bạn vào đây để chat đa thiết bị:
-  const FIREBASE_CONFIG = {
-    apiKey: "",
-    authDomain: "",
-    databaseURL: "",
-    projectId: "",
-    storageBucket: "",
-    messagingSenderId: "",
-    appId: ""
+  // Cấu hình Realtime Database kết nối thời gian thực đa thiết bị (mọi người cùng mở trang đều thấy nhau)
+     const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyDIYF11cN1mE8GsSLg51Xu-nTGOsd15b0k",
+    authDomain:"chai65.firebaseapp.com",
+    databaseURL:"https://chai65-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "chai65",
+    storageBucket: "chai65.firebasestorage.app",
+    messagingSenderId: "505391683458",
+    appId: "1:505391683458:web:b274b9f9130c3338dea19b",
+    measurementId: "G-MF3RLNF7HC"
   };
+
   // =========================================================================
 
   const ROOMS = {
@@ -2464,12 +2641,13 @@ const thumbColors = [
     status: localStorage.getItem("meebo_status") || "Đang chill cùng nhạc...",
     avatar: localStorage.getItem("meebo_avatar") || "🎧",
     role: "user", // user | mod | admin
-    muted: false
+    muted: false,
+    lastSeen: Date.now()
   };
 
   let currentRoom = "tra-chanh";
   let pmTarget = null;
-  let fmt = { bold: false, italic: false, underline: false, color: "#1e293b" };
+  let fmt = { bold: false, italic: false, underline: false, color: "#ff85b8" };
   let onlineUsers = {};
   let roomMessages = { "tra-chanh": [], "chill-music": [], "yahoo-360": [] };
   let mutedIds = new Set();
@@ -2480,11 +2658,29 @@ const thumbColors = [
   let useFirebase = false;
   const bc = new BroadcastChannel("meebo_1chai65_channel");
 
-  // Init Firebase if databaseURL is configured
+  function syncPresenceStore(incomingUser) {
+    if (incomingUser && incomingUser.id) {
+      onlineUsers[incomingUser.id] = {
+        ...incomingUser,
+        lastSeen: incomingUser.lastSeen || Date.now()
+      };
+    }
+    const now = Date.now();
+    Object.keys(onlineUsers).forEach(uid => {
+      if (uid !== myId && now - (onlineUsers[uid].lastSeen || 0) > 25000) {
+        delete onlineUsers[uid];
+      }
+    });
+    if (!onlineUsers[myId]) {
+      onlineUsers[myId] = { ...myUser, lastSeen: now };
+    }
+  }
+
+  // Init Firebase Realtime Database để đồng bộ trực tiếp mọi người
   if (FIREBASE_CONFIG.databaseURL && FIREBASE_CONFIG.databaseURL.trim() !== "") {
     try {
-      firebase.initializeApp(FIREBASE_CONFIG);
-      db = firebase.database();
+      const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
+      db = app.database();
       useFirebase = true;
     } catch (e) {
       console.warn("Firebase init fallback to local sync:", e);
@@ -2852,7 +3048,7 @@ const thumbColors = [
       btn.classList.toggle("active", fmt[key]);
     };
   });
-  document.getElementById("colorPicker").oninput = e => { fmt.color = e.target.value; };
+  const cpEl = document.getElementById("colorPicker"); cpEl.value = "#ff2e88"; cpEl.oninput = e => { cpEl.dataset.userPicked = "1"; fmt.color = e.target.value; };
 
   // Emoji Picker
   const emojiBox = document.getElementById("emojiBox");
@@ -2924,21 +3120,34 @@ const thumbColors = [
     pushSystemMsg("Đã dọn dẹp khung trò chuyện.");
   };
 
-  // Sync Setup (Firebase or BroadcastChannel)
-  onlineUsers[myId] = { ...myUser };
+  // Sync Setup (Realtime Database + BroadcastChannel + Heartbeat)
+  syncPresenceStore(myUser);
   renderUsers();
-  pushSystemMsg("Chào mừng bạn đến với Quán Trà Chanh! Vừa nghe nhạc chill vừa trò chuyện nhé 🎧");
+  pushSystemMsg("Chào mừng bạn đến với Quán Trà Chanh! Chat thời gian thực đã sẵn sàng, vừa nghe nhạc chill vừa trò chuyện nhé 🎧");
+
+  const heartbeat = () => {
+    myUser.lastSeen = Date.now();
+    syncPresenceStore(myUser);
+    renderUsers();
+    if (useFirebase && db) {
+      db.ref("meebo_presence/" + myId).set(myUser).catch(() => {});
+    }
+    bc.postMessage({ kind: "presence", user: myUser });
+  };
 
   if (useFirebase && db) {
     const presRef = db.ref("meebo_presence/" + myId);
-    presRef.set(myUser);
-    presRef.onDisconnect().remove();
+    presRef.set(myUser).catch(() => {});
+    presRef.onDisconnect().remove().catch(() => {});
 
     db.ref("meebo_presence").on("value", snap => {
       const val = snap.val() || {};
       onlineUsers = val;
-      if (!onlineUsers[myId]) onlineUsers[myId] = { ...myUser };
+      syncPresenceStore(myUser);
       renderUsers();
+    }, () => {
+      // Nếu database chặn ghi/đọc công khai, vẫn giữ đồng bộ các tab/thiết bị qua BroadcastChannel & polling
+      useFirebase = false;
     });
 
     Object.keys(ROOMS).forEach(r => {
@@ -2952,30 +3161,37 @@ const thumbColors = [
       const act = snap.val();
       if (act && act.targetId) handleModAction(act);
     });
-  } else {
-    bc.onmessage = e => {
-      const msg = e.data;
-      if (!msg) return;
-      if (msg.kind === "msg") {
-        handleIncomingMsg(msg.room, msg.data);
-      } else if (msg.kind === "presence" && msg.user) {
-        onlineUsers[msg.user.id] = msg.user;
-        renderUsers();
-      } else if (msg.kind === "who") {
-        bc.postMessage({ kind: "presence", user: myUser });
-      } else if (msg.kind === "bye" && msg.id) {
-        delete onlineUsers[msg.id];
-        renderUsers();
-      } else if (msg.kind === "mod_action") {
-        handleModAction(msg);
-      }
-    };
-    bc.postMessage({ kind: "presence", user: myUser });
-    bc.postMessage({ kind: "who" });
-    window.addEventListener("beforeunload", () => {
-      bc.postMessage({ kind: "bye", id: myId });
-    });
   }
+
+  bc.onmessage = e => {
+    const msg = e.data;
+    if (!msg) return;
+    if (msg.kind === "msg") {
+      handleIncomingMsg(msg.room, msg.data);
+    } else if (msg.kind === "presence" && msg.user) {
+      syncPresenceStore(msg.user);
+      renderUsers();
+    } else if (msg.kind === "who") {
+      myUser.lastSeen = Date.now();
+      bc.postMessage({ kind: "presence", user: myUser });
+    } else if (msg.kind === "bye" && msg.id) {
+      delete onlineUsers[msg.id];
+      renderUsers();
+    } else if (msg.kind === "mod_action") {
+      handleModAction(msg);
+    }
+  };
+
+  bc.postMessage({ kind: "presence", user: myUser });
+  bc.postMessage({ kind: "who" });
+  setInterval(heartbeat, 8000);
+  window.addEventListener("beforeunload", () => {
+    if (useFirebase && db) {
+      db.ref("meebo_presence/" + myId).remove().catch(() => {});
+    }
+    bc.postMessage({ kind: "bye", id: myId });
+  });
+
   </script>
 </body>
 </html>
