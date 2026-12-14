@@ -1,0 +1,3279 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>1chai65 - Chill Music Player</title>
+  <link rel="manifest" href="manifest.json">
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js');
+    }
+  </script>
+  <style>
+    :root {
+      --neon-pink: #ff2e88;
+      --neon-cyan: #00f5d4;
+      --neon-purple: #9d4edd;
+      --bg-dark: #0b111e;
+      --card-bg: rgba(25, 32, 48, 0.76);
+      --text-main: #ffffff;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    * { -webkit-tap-highlight-color: transparent; }
+
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: radial-gradient(circle at 20% 30%, #241838 0%, #0b111e 60%, #070b14 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      color: var(--text-main);
+      overflow-x: hidden;
+      padding: clamp(10px, 2vh, 24px) clamp(10px, 2vw, 24px);
+      padding-left: max(clamp(10px, 2vw, 24px), env(safe-area-inset-left));
+      padding-right: max(clamp(10px, 2vw, 24px), env(safe-area-inset-right));
+      padding-bottom: max(clamp(10px, 2vh, 24px), env(safe-area-inset-bottom));
+    }
+
+    .player-container {
+      width: 100%;
+      max-width: min(980px, 100%);
+      background: var(--card-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 28px;
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      padding: clamp(18px, 3vh, 34px) clamp(18px, 2.6vw, 34px);
+      gap: clamp(18px, 2.6vw, 34px);
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Cột trái */
+    .left-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-width: 0;
+    }
+
+    .top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      width: 100%;
+      justify-content: center;
+    }
+
+    .upload-btn {
+      background: rgba(255, 46, 136, 0.14);
+      border: 1px solid rgba(255, 46, 136, 0.45);
+      color: #ff85b8;
+      padding: 6px 11px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .upload-btn:hover {
+      background: var(--neon-pink);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(255, 46, 136, 0.55);
+    }
+
+    .upload-btn.secondary {
+      background: rgba(0, 245, 212, 0.1);
+      border-color: rgba(0, 245, 212, 0.35);
+      color: #67e8f9;
+    }
+
+    .upload-btn.secondary:hover {
+      background: #0891b2;
+      color: #fff;
+      box-shadow: 0 0 14px rgba(0, 245, 212, 0.45);
+    }
+
+    .upload-btn.game-btn {
+      background: rgba(157, 78, 221, 0.16);
+      border-color: rgba(157, 78, 221, 0.45);
+      color: #d8b4fe;
+    }
+
+    .upload-btn.game-btn:hover,
+    .upload-btn.game-btn.active {
+      background: var(--neon-purple);
+      border-color: #c084fc;
+      color: #fff;
+      box-shadow: 0 0 14px rgba(157, 78, 221, 0.55);
+    }
+
+    .upload-btn.active {
+      background: var(--neon-pink);
+      border-color: var(--neon-pink);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(255, 46, 136, 0.55);
+    }
+
+    .upload-btn.secondary.active {
+      background: #0891b2;
+      border-color: #00f5d4;
+      box-shadow: 0 0 14px rgba(0, 245, 212, 0.5);
+    }
+
+    .upload-btn.danger {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .upload-btn.danger:hover {
+      background: #dc2626;
+      color: #fff;
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.5);
+    }
+
+    .upload-btn[hidden] {
+      display: none;
+    }
+
+    /* Đĩa nhạc + Sóng nhạc vòng tròn */
+    .vinyl-wrapper {
+      position: relative;
+      width: clamp(170px, 34vh, 245px);
+      height: auto;
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 8px 0;
+    }
+
+    #circleWaveCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .vinyl-disc {
+      width: 66%;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      background: repeating-radial-gradient(
+        #111 0,
+        #111 3px,
+        #1e1e24 4px,
+        #111 6px
+      );
+      border: 3px solid #2c3142;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.85);
+      animation: spin 12s linear infinite;
+      animation-play-state: paused;
+      z-index: 2;
+      transition: transform 0.08s ease-out;
+    }
+
+    .vinyl-disc.playing {
+      animation-play-state: running;
+    }
+
+    .vinyl-center {
+      width: 35%;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      background: radial-gradient(circle, #38bdf8 0%, #0284c7 65%, #0f172a 100%);
+      border: clamp(3px, 0.6vw, 5px) solid #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .vinyl-hole {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #0b111e;
+    }
+
+    @keyframes spin {
+      100% { transform: rotate(360deg); }
+    }
+
+    /* Thông tin bài hát */
+    .song-info {
+      text-align: center;
+      margin-top: 2px;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .song-title-wrapper {
+      width: 100%;
+      overflow: hidden;
+      white-space: nowrap;
+      padding: 0 8px;
+      margin-bottom: 4px;
+    }
+
+    .song-title {
+      display: inline-block;
+      font-size: clamp(15px, 2.2vh, 18px);
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .song-title.marquee-active {
+      padding-left: 100%;
+      animation: titleScroll 12s linear infinite;
+    }
+
+    .song-title.marquee-active:hover {
+      animation-play-state: paused;
+    }
+
+    @keyframes titleScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+
+    .song-artist {
+      font-size: 13px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 12px;
+    }
+
+    /* 4 nút tròn đổi màu sóng nhạc */
+    .wave-color-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .color-dot-btn {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+      padding: 0;
+    }
+
+    .color-dot-btn:hover { transform: scale(1.25); }
+    .color-dot-btn.active { transform: scale(1.3); border-color: #ffffff; }
+    .color-dot-btn[data-theme="pink"] { background: #ff2e88; box-shadow: 0 0 10px rgba(255, 46, 136, 0.75); }
+    .color-dot-btn[data-theme="cyan"] { background: #00f5d4; box-shadow: 0 0 10px rgba(0, 245, 212, 0.75); }
+    .color-dot-btn[data-theme="rainbow"] { background: conic-gradient(#ff2e88, #facc15, #00f5d4, #a855f7, #ff2e88); box-shadow: 0 0 10px rgba(168, 85, 247, 0.75); }
+    .color-dot-btn[data-theme="white"] { background: #ffffff; box-shadow: 0 0 10px rgba(255, 255, 255, 0.85); }
+
+    /* Thanh tiến trình */
+    .progress-area {
+      width: 100%;
+      margin-top: 14px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 99px;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ff2e88, #f472b6);
+      border-radius: 99px;
+      position: relative;
+      transition: width 0.1s linear;
+    }
+
+    .progress-fill::after {
+      content: '';
+      position: absolute;
+      right: -6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 10px var(--neon-pink);
+    }
+
+    .time-stamps {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 7px;
+    }
+
+    /* Nút điều khiển */
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      margin-top: 12px;
+    }
+
+    .ctrl-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: 0.2s;
+      position: relative;
+    }
+
+    .ctrl-btn:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
+
+    .ctrl-btn.mode-btn {
+      width: 34px;
+      height: 34px;
+      background: transparent;
+      color: var(--text-muted);
+    }
+
+    .ctrl-btn.mode-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+    .ctrl-btn.mode-btn.active {
+      color: var(--neon-pink);
+      background: rgba(255, 46, 136, 0.16);
+      box-shadow: 0 0 12px rgba(255, 46, 136, 0.4);
+    }
+
+    .repeat-badge {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      font-size: 8px;
+      font-weight: 800;
+      background: var(--neon-pink);
+      color: #fff;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+
+    .ctrl-btn.repeat-one .repeat-badge { display: flex; }
+
+    .play-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: none;
+      background: var(--neon-pink);
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 22px rgba(255, 46, 136, 0.7);
+      transition: transform 0.2s;
+    }
+
+    .play-btn:hover { transform: scale(1.07); }
+
+    .icon-svg { width: 16px; height: 16px; fill: currentColor; }
+    .icon-stroke {
+      width: 16px; height: 16px; fill: none; stroke: currentColor;
+      stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    }
+
+    /* Cột phải */
+    .right-panel {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .playlist-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 10px;
+    }
+
+    .playlist-header h2 { font-size: 21px; font-weight: 600; }
+
+    .header-right-tools { display: flex; align-items: center; gap: 8px; }
+
+    .mode-status {
+      font-size: 11px;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 4px 10px;
+      border-radius: 99px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      white-space: nowrap;
+    }
+
+    .playlist-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      color: var(--neon-pink);
+      margin-bottom: 8px;
+      padding: 0 10px;
+    }
+    .playlist-meta span:last-child { color: var(--text-muted); }
+
+    .song-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 365px;
+      overflow-y: auto;
+      padding-right: 4px;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .song-list::-webkit-scrollbar { width: 5px; }
+    .song-list::-webkit-scrollbar-thumb { background: rgba(255, 46, 136, 0.45); border-radius: 99px; }
+
+    .song-item {
+      display: flex;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.2s;
+      font-size: 13px;
+      min-width: 0;
+    }
+
+    .song-item:hover { background: rgba(255, 255, 255, 0.06); }
+    .song-item.active {
+      background: linear-gradient(90deg, rgba(255, 46, 136, 0.28) 0%, rgba(255, 46, 136, 0.05) 100%);
+      border-left: 3px solid var(--neon-pink);
+    }
+
+    .song-index { width: 28px; color: var(--text-muted); font-size: 12px; flex-shrink: 0; }
+    .song-item.active .song-index { color: var(--neon-pink); font-weight: bold; }
+
+    .song-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      margin-right: 12px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: bold;
+      color: #fff;
+    }
+
+    .song-name {
+      flex: 1;
+      min-width: 0;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .song-duration { font-size: 12px; color: var(--text-muted); margin-left: 10px; flex-shrink: 0; }
+
+    .eq-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+    .eq-bars span { width: 2px; background: var(--neon-pink); animation: eqBounce 0.6s ease-in-out infinite alternate; }
+    .eq-bars span:nth-child(2) { animation-delay: 0.2s; }
+    .eq-bars span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes eqBounce { 0% { height: 3px; } 100% { height: 12px; } }
+
+    .social-footer {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      flex-wrap: wrap;
+    }
+
+    .social-btn {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+      padding: 6px 11px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: 0.2s;
+    }
+
+    .social-btn:hover { background: rgba(255, 46, 136, 0.22); border-color: var(--neon-pink); color: #fff; box-shadow: 0 0 12px rgba(255, 46, 136, 0.45); }
+    .social-btn.fb:hover { background: rgba(24, 119, 242, 0.25); border-color: #3b82f6; box-shadow: 0 0 12px rgba(59, 130, 246, 0.5); }
+    .social-btn.tt:hover { background: rgba(0, 245, 212, 0.2); border-color: #00f5d4; box-shadow: 0 0 12px rgba(0, 245, 212, 0.45); }
+    .social-btn.zl:hover { background: rgba(0, 104, 255, 0.25); border-color: #38bdf8; box-shadow: 0 0 12px rgba(56, 189, 248, 0.5); }
+
+    .bottom-ticker {
+      width: 100%;
+      max-width: 980px;
+      margin-top: 18px;
+      border-top: 1px solid rgba(255, 46, 136, 0.5);
+      padding-top: 8px;
+      overflow: hidden;
+      white-space: nowrap;
+      font-size: 13px;
+      color: #e2e8f0;
+    }
+
+    .ticker-text { display: inline-block; padding-left: 100%; animation: marquee 18s linear infinite; }
+    @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid var(--neon-pink);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 12px;
+      box-shadow: 0 0 20px rgba(255, 46, 136, 0.5);
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: 0.25s;
+      z-index: 999;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .hidden-sc-widget {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: -1;
+      overflow: hidden;
+    }
+
+    /* Desktop / Wide responsiveness */
+    @media (min-width: 769px) {
+      body { justify-content: center; }
+      .player-container {
+        max-height: calc(100vh - 80px);
+        max-height: calc(100dvh - 80px);
+        grid-template-rows: minmax(0, 1fr);
+        align-items: stretch;
+      }
+      .left-panel { min-height: 0; overflow-y: auto; scrollbar-width: none; }
+      .left-panel::-webkit-scrollbar { display: none; }
+      .right-panel { min-height: 0; display: flex; flex-direction: column; }
+      .right-panel > .social-footer { flex-shrink: 0; }
+      .song-list { flex: 1 1 auto; min-height: 0; max-height: none; }
+    }
+
+    @media (min-width: 769px) and (max-height: 700px) {
+      .player-container { padding: 16px 20px; gap: 20px; }
+      .vinyl-wrapper { width: clamp(140px, 30vh, 200px); margin: 2px 0; }
+      .wave-color-bar { margin-top: 6px; }
+      .progress-area { margin-top: 8px; }
+      .controls { margin-top: 8px; }
+      .bottom-ticker { margin-top: 10px; }
+    }
+
+    @media (max-width: 768px) {
+      body { justify-content: flex-start; padding-top: 12px; }
+      .player-container {
+        grid-template-columns: 1fr;
+        max-height: none;
+        padding: 18px 14px;
+        gap: 18px;
+        border-radius: 22px;
+      }
+      .left-panel { gap: 6px; }
+      .vinyl-wrapper { width: clamp(190px, 60vw, 250px); margin: 8px 0; }
+      .upload-btn { padding: 7px 11px; font-size: 12px; }
+      .controls { gap: 14px; margin-top: 12px; }
+      .ctrl-btn { width: 42px; height: 42px; }
+      .ctrl-btn.mode-btn { width: 38px; height: 38px; }
+      .play-btn { width: 58px; height: 58px; }
+      .progress-bar { height: 7px; }
+      .progress-area { margin-top: 14px; }
+      .color-dot-btn { width: 20px; height: 20px; }
+      .wave-color-bar { gap: 16px; margin-top: 10px; }
+      .song-list { max-height: min(46vh, 420px); min-height: 160px; }
+      .song-item { padding: 10px 12px; }
+      .social-footer { justify-content: center; }
+      .social-btn { padding: 8px 13px; font-size: 12px; }
+      .bottom-ticker { margin-top: 14px; font-size: 12px; }
+      .toast { left: 12px; right: 12px; bottom: max(14px, env(safe-area-inset-bottom)); text-align: center; }
+    }
+
+    /* ===== Right Panel Views (Chat & Game) ===== */
+    .right-chat-view,
+    .right-game-view {
+      display: none;
+      flex: 1 1 auto;
+      min-height: 260px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      background: rgba(15, 21, 36, 0.95);
+    }
+
+    .right-panel.chat-mode .right-chat-view,
+    .right-panel.game-mode .right-game-view {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    .right-panel.chat-mode .playlist-meta,
+    .right-panel.chat-mode .song-list,
+    .right-panel.game-mode .playlist-meta,
+    .right-panel.game-mode .song-list,
+    .right-panel.game-mode .playlist-header {
+      display: none;
+    }
+
+    @media (max-width: 768px) {
+      .right-chat-view {
+        flex: 0 0 auto;
+        height: 360px;
+        min-height: 260px;
+      }
+      .right-game-view {
+        flex: 0 0 auto;
+        height: 490px;
+        min-height: 420px;
+      }
+    }
+
+    /* ===== Game Cờ Caro Online & Xếp Hạng ===== */
+    .right-game-view {
+      border-color: rgba(157, 78, 221, 0.48);
+      padding: 7px;
+      gap: 6px;
+    }
+
+    .caro-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .caro-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .caro-status-pill {
+      padding: 3px 9px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      background: rgba(251, 191, 36, 0.14);
+      color: #fbbf24;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 210px;
+    }
+    .caro-status-pill.x-turn { border-color: rgba(255, 46, 136, 0.65); background: rgba(255, 46, 136, 0.16); color: #ff85b8; }
+    .caro-status-pill.o-turn { border-color: rgba(0, 245, 212, 0.65); background: rgba(0, 245, 212, 0.16); color: #5eead4; }
+    .caro-status-pill.urgent { border-color: #f43f5e; background: rgba(244, 63, 94, 0.24); color: #fda4af; }
+
+    .caro-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .caro-tab-btn {
+      padding: 5px 8px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.18s;
+    }
+
+    .caro-tab-btn.active {
+      background: rgba(0, 245, 212, 0.2);
+      border-color: #00f5d4;
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .caro-tab-btn[data-tab="leaderboard"].active {
+      background: rgba(251, 191, 36, 0.2);
+      border-color: #fbbf24;
+    }
+
+    .caro-score-actions-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex-shrink: 0;
+    }
+    .caro-score-actions-row::-webkit-scrollbar { display: none; }
+
+    .caro-score-badge {
+      padding: 3px 7px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .caro-score-badge.x { background: rgba(255, 46, 136, 0.14); border: 1px solid rgba(255, 46, 136, 0.4); color: #ff85b8; }
+    .caro-score-badge.d { background: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.35); color: #94a3b8; }
+    .caro-score-badge.o { background: rgba(0, 245, 212, 0.14); border: 1px solid rgba(0, 245, 212, 0.4); color: #5eead4; }
+
+    .caro-mini-btn {
+      padding: 3px 8px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #cbd5e1;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .caro-mini-btn.active { border-color: var(--neon-purple); background: rgba(157, 78, 221, 0.25); color: #fff; }
+    .caro-mini-btn.pink { border-color: rgba(255, 46, 136, 0.6); background: rgba(255, 46, 136, 0.18); color: #fff; }
+    .caro-mini-btn[hidden] { display: none; }
+
+    .caro-timer-track {
+      width: 100%;
+      height: 3px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.09);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .caro-timer-track[hidden] { display: none; }
+    .caro-timer-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--neon-pink);
+      border-radius: 99px;
+      transition: width 0.22s linear, background-color 0.2s;
+    }
+
+    .caro-split-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      gap: 5px;
+    }
+
+    .caro-main-pane {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .caro-board-wrap {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      background: #0a0f1d;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+    .caro-board-wrap.zoomed {
+      overflow: auto;
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
+
+    #caroBoardCanvas {
+      display: block;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    /* Slim Right-Side Player List (Name + Invite only) */
+    .caro-players-sidebar {
+      width: 124px;
+      flex-shrink: 0;
+      background: #0a0f1d;
+      border: 1px solid rgba(157, 78, 221, 0.32);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    @media (max-width: 480px) {
+      .caro-players-sidebar { width: 98px; }
+    }
+
+    .caro-players-head {
+      padding: 5px 7px;
+      background: rgba(157, 78, 221, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: #f1f5f9;
+      flex-shrink: 0;
+    }
+    .caro-players-head span:last-child { color: #4ade80; font-size: 10px; }
+
+    .caro-players-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .caro-players-list::-webkit-scrollbar { width: 3px; }
+    .caro-players-list::-webkit-scrollbar-thumb { background: rgba(157, 78, 221, 0.4); border-radius: 99px; }
+
+    .caro-player-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 11px;
+      min-width: 0;
+    }
+    .caro-player-row.me { border-color: rgba(255, 46, 136, 0.45); }
+    .caro-player-row.opponent { border-color: rgba(0, 245, 212, 0.65); }
+
+    .caro-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #4ade80;
+      flex-shrink: 0;
+    }
+
+    .caro-pname {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #f1f5f9;
+      font-weight: 500;
+    }
+    .caro-player-row.me .caro-pname { color: #ff85b8; }
+
+    .caro-invite-btn {
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid rgba(0, 245, 212, 0.65);
+      background: rgba(0, 245, 212, 0.2);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .caro-invite-btn:hover { background: #0891b2; }
+
+    .caro-tag-self { font-size: 10px; font-weight: 700; color: #ff85b8; flex-shrink: 0; }
+    .caro-tag-opp { font-size: 10px; font-weight: 700; color: #5eead4; flex-shrink: 0; }
+
+    /* Leaderboard inside Game */
+    .caro-leaderboard-view {
+      display: none;
+      flex: 1 1 auto;
+      min-height: 0;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .caro-leaderboard-view.active { display: flex; }
+
+    .caro-lb-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .caro-lb-title { font-size: 12px; font-weight: 700; color: #fbbf24; }
+    .caro-lb-sub { font-size: 10px; color: #94a3b8; }
+
+    .caro-my-rank-card {
+      background: rgba(157, 78, 221, 0.14);
+      border: 1px solid rgba(157, 78, 221, 0.45);
+      border-radius: 9px;
+      padding: 6px 9px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      font-size: 11px;
+    }
+
+    .caro-lb-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      background: #0a0f1d;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .caro-lb-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 11px;
+    }
+    .caro-lb-row.me { border-color: rgba(255, 46, 136, 0.6); background: rgba(255, 46, 136, 0.12); }
+    .caro-lb-row.top1 { border-color: rgba(251, 191, 36, 0.65); }
+
+    .caro-lb-rank { width: 24px; font-weight: 800; color: #fbbf24; flex-shrink: 0; }
+    .caro-lb-pts {
+      padding: 2px 7px;
+      border-radius: 7px;
+      background: rgba(251, 191, 36, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fbbf24;
+      font-weight: 700;
+      font-size: 10px;
+      flex-shrink: 0;
+    }
+
+    /* Synced Mini Chat Strip inside Game */
+    .caro-mini-chat {
+      background: #0a0f1b;
+      border: 1px solid rgba(0, 245, 212, 0.28);
+      border-radius: 9px;
+      padding: 4px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+    .caro-mini-last {
+      font-size: 10px;
+      color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .caro-mini-input-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .caro-mini-input {
+      flex: 1;
+      min-width: 0;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #f1f5f9;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      outline: none;
+    }
+    .caro-mini-send,
+    .caro-mini-openchat {
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: none;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .caro-mini-send { background: rgba(0, 245, 212, 0.22); color: #5eead4; }
+    .caro-mini-openchat { background: rgba(255, 46, 136, 0.22); color: #ff85b8; }
+
+    /* --- Meebo Chat Room Scoped Styles --- */
+    .chat-panel-wrapper {
+      --chat-accent: #ff2e88;
+      --chat-accent-2: #c084fc;
+      --chat-accent-soft: rgba(255, 46, 136, 0.16);
+      --chat-accent-border: rgba(255, 46, 136, 0.42);
+      --chat-accent-glow: rgba(255, 46, 136, 0.35);
+      --chat-header-bg: linear-gradient(135deg, #ff2e88 0%, #831843 100%);
+      --chat-btn-bg: linear-gradient(180deg, #ff2e88 0%, #db2777 100%);
+      --chat-btn-hover: #f43f8e;
+      --chat-surface: rgba(15, 21, 36, 0.94);
+      --chat-surface-2: rgba(22, 30, 50, 0.92);
+      --chat-surface-3: rgba(10, 15, 27, 0.9);
+      --chat-border: rgba(255, 255, 255, 0.12);
+      --chat-text: #f1f5f9;
+      --chat-muted: #94a3b8;
+
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      position: relative;
+      font-size: 13px;
+      color: var(--chat-text);
+    }
+
+    .chat-panel-wrapper[data-chat-theme="cyan"] {
+      --chat-accent: #00f5d4;
+      --chat-accent-soft: rgba(0, 245, 212, 0.15);
+      --chat-accent-border: rgba(0, 245, 212, 0.42);
+      --chat-accent-glow: rgba(0, 245, 212, 0.35);
+      --chat-header-bg: linear-gradient(135deg, #0284c7 0%, #0f766e 100%);
+      --chat-btn-bg: linear-gradient(180deg, #06b6d4 0%, #0284c7 100%);
+      --chat-btn-hover: #00d8bc;
+    }
+
+    .chat-panel-wrapper[data-chat-theme="rainbow"] {
+      --chat-accent: #c084fc;
+      --chat-accent-soft: rgba(168, 85, 247, 0.18);
+      --chat-accent-border: rgba(192, 132, 252, 0.48);
+      --chat-accent-glow: rgba(168, 85, 247, 0.4);
+      --chat-header-bg: linear-gradient(135deg, #ff2e88 0%, #7c3aed 52%, #0284c7 100%);
+      --chat-btn-bg: linear-gradient(135deg, #ff2e88 0%, #8b5cf6 55%, #06b6d4 100%);
+      --chat-btn-hover: #a855f7;
+    }
+
+    .chat-panel-wrapper[data-chat-theme="white"] {
+      --chat-accent: #f8fafc;
+      --chat-accent-soft: rgba(248, 250, 252, 0.15);
+      --chat-accent-border: rgba(248, 250, 252, 0.38);
+      --chat-accent-glow: rgba(248, 250, 252, 0.28);
+      --chat-header-bg: linear-gradient(135deg, #334155 0%, #1e293b 100%);
+      --chat-btn-bg: linear-gradient(180deg, #475569 0%, #334155 100%);
+      --chat-btn-hover: #64748b;
+    }
+
+    .chat-panel-wrapper * { box-sizing: border-box; }
+    .chat-panel-wrapper .app { display: flex; flex-direction: column; width: 100%; height: 100%; background: var(--chat-surface); color: var(--chat-text); }
+    .chat-panel-wrapper .header { background: var(--chat-header-bg); color: #fff; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; border-bottom: 1px solid var(--chat-accent-border); flex-shrink: 0; }
+    .chat-panel-wrapper .header-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .chat-panel-wrapper .status-dot { width: 9px; height: 9px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; flex-shrink: 0; }
+    .chat-panel-wrapper .room-title { font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-panel-wrapper .online-badge { background: rgba(11, 17, 30, 0.35); border: 1px solid rgba(255, 255, 255, 0.25); color: #fff; padding: 2px 7px; border-radius: 99px; font-size: 11px; white-space: nowrap; flex-shrink: 0; }
+    .chat-panel-wrapper .header-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .chat-panel-wrapper .h-btn { background: rgba(11, 17, 30, 0.32); border: 1px solid rgba(255, 255, 255, 0.28); color: #fff; padding: 3px 7px; border-radius: 6px; font-size: 11px; cursor: pointer; white-space: nowrap; transition: 0.2s; }
+    .chat-panel-wrapper .h-btn:hover { background: rgba(11, 17, 30, 0.55); border-color: #fff; }
+    .chat-panel-wrapper .room-tabs { display: flex; background: var(--chat-surface-3); border-bottom: 1px solid var(--chat-border); padding: 5px 8px 0; gap: 5px; flex-shrink: 0; overflow-x: auto; }
+    .chat-panel-wrapper .room-tab { padding: 5px 10px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); border-bottom: none; border-radius: 8px 8px 0 0; font-size: 11px; font-weight: 600; color: var(--chat-muted); cursor: pointer; white-space: nowrap; transition: 0.2s; }
+    .chat-panel-wrapper .room-tab.active { background: var(--chat-accent-soft); color: var(--chat-accent); border-color: var(--chat-accent-border); box-shadow: inset 0 2px 0 var(--chat-accent); position: relative; top: 1px; }
+    .chat-panel-wrapper .pm-banner { display: none; background: var(--chat-accent-soft); border-bottom: 1px solid var(--chat-accent-border); padding: 5px 10px; font-size: 12px; color: var(--chat-text); align-items: center; justify-content: space-between; flex-shrink: 0; }
+    .chat-panel-wrapper .pm-banner.active { display: flex; }
+    .chat-panel-wrapper .pm-close { background: var(--chat-btn-bg); color: #fff; border: none; border-radius: 5px; padding: 2px 8px; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .chat-panel-wrapper .main { display: flex; flex: 1; min-height: 0; position: relative; }
+    .chat-panel-wrapper .chat-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .chat-panel-wrapper .messages { flex: 1; padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; background: rgba(11, 17, 30, 0.55); }
+    .chat-panel-wrapper .msg { line-height: 1.45; word-wrap: break-word; font-size: 13px; color: var(--chat-text); }
+    .chat-panel-wrapper .msg.system { color: var(--chat-muted); font-style: italic; font-size: 12px; background: rgba(255, 255, 255, 0.04); padding: 5px 8px; border-radius: 6px; border-left: 3px solid var(--chat-accent); }
+    .chat-panel-wrapper .msg.buzz { color: #fda4af; font-weight: 700; background: rgba(244, 63, 94, 0.14); padding: 5px 8px; border-radius: 6px; border-left: 3px solid #f43f5e; }
+    .chat-panel-wrapper .msg.pm { background: var(--chat-accent-soft); padding: 5px 8px; border-radius: 6px; border-left: 3px solid var(--chat-accent); }
+    .chat-panel-wrapper .msg-time { color: var(--chat-muted); font-size: 10px; margin-right: 4px; }
+    .chat-panel-wrapper .msg-author { font-weight: 700; color: var(--chat-accent) !important; cursor: pointer; }
+    .chat-panel-wrapper .msg-author:hover { text-decoration: underline; }
+    .chat-panel-wrapper .badge-admin { background: #e11d48; color: #fff; font-size: 9px; padding: 1px 4px; border-radius: 4px; margin-right: 3px; }
+    .chat-panel-wrapper .badge-mod { background: #059669; color: #fff; font-size: 9px; padding: 1px 4px; border-radius: 4px; margin-right: 3px; }
+    .chat-panel-wrapper .chat-img { max-width: 180px; max-height: 140px; border-radius: 8px; border: 1px solid var(--chat-accent-border); margin-top: 4px; display: block; cursor: pointer; }
+    .chat-panel-wrapper .users-sidebar { width: 136px; background: var(--chat-surface-2); border-left: 1px solid var(--chat-border); display: flex; flex-direction: column; flex-shrink: 0; }
+    .chat-panel-wrapper .users-header { padding: 6px 8px; font-size: 11px; font-weight: 700; color: var(--chat-accent); background: rgba(255, 255, 255, 0.04); border-bottom: 1px solid var(--chat-border); display: flex; justify-content: space-between; }
+    .chat-panel-wrapper .users-list { flex: 1; overflow-y: auto; padding: 4px; }
+    .chat-panel-wrapper .user-item { padding: 5px 6px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--chat-text); transition: 0.15s; }
+    .chat-panel-wrapper .user-item:hover { background: var(--chat-accent-soft); }
+    .chat-panel-wrapper .user-avatar { font-size: 14px; flex-shrink: 0; }
+    .chat-panel-wrapper .user-info { min-width: 0; flex: 1; }
+    .chat-panel-wrapper .user-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-panel-wrapper .user-status { font-size: 10px; color: var(--chat-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    @media (max-width: 420px) {
+      .chat-panel-wrapper .users-sidebar { position: absolute; top: 0; right: 0; bottom: 0; width: 170px; z-index: 20; background: #111827; box-shadow: -4px 0 14px rgba(0, 0, 0, 0.55); display: none; }
+      .chat-panel-wrapper .users-sidebar.open { display: flex; }
+    }
+
+    .chat-panel-wrapper .toolbar { display: flex; align-items: center; gap: 4px; padding: 5px 7px; background: var(--chat-surface-2); border-top: 1px solid var(--chat-border); flex-wrap: wrap; flex-shrink: 0; }
+    .chat-panel-wrapper .t-btn { background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 5px; padding: 2px 7px; font-size: 11px; cursor: pointer; color: var(--chat-text); }
+    .chat-panel-wrapper .t-btn.active { background: var(--chat-accent-soft); border-color: var(--chat-accent); color: var(--chat-accent); font-weight: 700; }
+    .chat-panel-wrapper .color-picker { width: 22px; height: 21px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 5px; padding: 0; cursor: pointer; background: transparent; }
+    .chat-panel-wrapper .sound-label { margin-left: auto; font-size: 11px; color: var(--chat-muted); display: flex; align-items: center; gap: 4px; cursor: pointer; }
+    .chat-panel-wrapper .sound-label input { accent-color: var(--chat-accent); }
+    .chat-panel-wrapper .emoji-box { display: none; background: var(--chat-surface-2); border-top: 1px solid var(--chat-border); padding: 6px; gap: 4px; flex-wrap: wrap; max-height: 95px; overflow-y: auto; flex-shrink: 0; }
+    .chat-panel-wrapper .emoji-box.open { display: flex; }
+    .chat-panel-wrapper .emoji-item { cursor: pointer; padding: 3px 5px; border-radius: 5px; font-size: 15px; }
+    .chat-panel-wrapper .input-area { display: flex; padding: 7px; gap: 6px; background: var(--chat-surface-3); border-top: 1px solid var(--chat-border); flex-shrink: 0; }
+    .chat-panel-wrapper .chat-input { flex: 1; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.16); color: var(--chat-text); border-radius: 8px; padding: 6px 10px; font-size: 13px; outline: none; }
+    .chat-panel-wrapper .send-btn { background: var(--chat-btn-bg); color: #fff; border: 1px solid var(--chat-accent-border); border-radius: 8px; padding: 0 14px; font-weight: 700; font-size: 12px; cursor: pointer; }
+
+    /* Modals */
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(7, 11, 20, 0.72); backdrop-filter: blur(4px); z-index: 60; align-items: center; justify-content: center; padding: 12px; }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: #141c2f; color: #f1f5f9; border: 1px solid var(--chat-accent-border, rgba(255, 46, 136, 0.42)); border-radius: 12px; width: 100%; max-width: 310px; box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65); overflow: hidden; }
+    .modal-head { background: var(--chat-header-bg, linear-gradient(135deg, #ff2e88 0%, #831843 100%)); color: #fff; padding: 9px 12px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+    .modal-body { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .modal-body label { font-size: 11px; font-weight: 600; color: #94a3b8; }
+    .modal-body input, .modal-body select { width: 100%; background: rgba(255, 255, 255, 0.06); color: #fff; padding: 6px 8px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px; font-size: 12px; outline: none; }
+    .modal-body select option { background: #141c2f; color: #fff; }
+    .modal-foot { padding: 8px 12px; background: rgba(10, 15, 27, 0.75); border-top: 1px solid rgba(255, 255, 255, 0.08); display: flex; justify-content: flex-end; gap: 6px; }
+    .modal-foot .t-btn { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px; padding: 5px 10px; font-size: 12px; color: #e2e8f0; cursor: pointer; }
+    .modal-foot .send-btn { background: var(--chat-btn-bg, linear-gradient(180deg, #ff2e88 0%, #db2777 100%)); color: #fff; border: none; border-radius: 6px; padding: 5px 12px; font-weight: 700; cursor: pointer; }
+    .action-btn { width: 100%; padding: 7px 10px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 7px; background: rgba(255, 255, 255, 0.06); color: #f1f5f9; text-align: left; cursor: pointer; font-size: 12px; font-weight: 600; }
+    .action-btn:hover { background: rgba(255, 46, 136, 0.18); border-color: rgba(255, 46, 136, 0.45); }
+    .action-btn.danger { color: #fda4af; border-color: rgba(244, 63, 94, 0.4); background: rgba(244, 63, 94, 0.12); }
+
+    @keyframes buzzShake {
+      0%, 100% { transform: translate(0, 0); }
+      15% { transform: translate(-6px, -4px); }
+      30% { transform: translate(6px, 4px); }
+      45% { transform: translate(-6px, 4px); }
+      60% { transform: translate(6px, -4px); }
+      75% { transform: translate(-4px, 2px); }
+    }
+    .shake { animation: buzzShake 0.45s ease-in-out; }
+  </style>
+</head>
+<body>
+
+  <!-- Khung SoundCloud chạy ngầm -->
+  <iframe
+    id="sc-widget"
+    class="hidden-sc-widget"
+    width="100%"
+    height="450"
+    scrolling="no"
+    frameborder="no"
+    allow="autoplay"
+    src="https://w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2F1chai65%2Fsets%2Ftet-nhac%3Fsi%3Da85e5ae706b94eb8a31b3eda83d87038%26utm_source%3Dclipboard%26utm_medium%3Dtext%26utm_campaign%3Dsocial_sharing&auto_play=false&hide_related=true&show_comments=false&show_user=false&show_reposts=false&visual=false">
+  </iframe>
+
+  <div class="player-container">
+    <!-- Cột trái -->
+    <div class="left-panel">
+      <div class="top-bar">
+        <div class="top-actions">
+          <button type="button" class="upload-btn active" id="onlineBtn" title="Nghe nhạc từ SoundCloud (cần mạng)">
+            <span>Online</span>
+          </button>
+
+          <button type="button" class="upload-btn secondary" id="offlineBtn" title="Chọn nhạc có sẵn trong máy (không cần mạng)">
+            <span id="offlineBtnText">Offline</span>
+          </button>
+
+          <button type="button" class="upload-btn secondary" id="roomChatBtn" title="Mở Chat ngay trong trình phát nhạc">
+            <span>Chat</span>
+          </button>
+
+          <button type="button" class="upload-btn game-btn" id="gameBtn" title="Chơi Cờ Caro Online & Xếp hạng">
+            <span>Game</span>
+          </button>
+
+          <input type="file" id="offlineInput" accept="audio/*" multiple hidden />
+
+          <button type="button" class="upload-btn danger" id="clearOfflineBtn" title="Xóa toàn bộ nhạc offline đã lưu trong trình duyệt" hidden>
+            <span>Xóa nhạc đã lưu</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Đĩa than + Sóng nhạc vòng tròn mềm mại -->
+      <div class="vinyl-wrapper">
+        <canvas id="circleWaveCanvas" width="490" height="490"></canvas>
+        <div class="vinyl-disc" id="vinylDisc">
+          <div class="vinyl-center">
+            <div class="vinyl-hole"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="song-info">
+        <div class="song-title-wrapper" id="titleWrapper">
+          <div class="song-title" id="currentTitle">ĐANG TẢI PLAYLIST...</div>
+        </div>
+        <div class="song-artist" id="currentArtist"></div>
+      </div>
+
+      <!-- 4 nút tròn đổi màu sóng nhạc -->
+      <div class="wave-color-bar" id="waveColorBar">
+        <button class="color-dot-btn active" data-theme="pink" aria-label="Hồng Neon"></button>
+        <button class="color-dot-btn" data-theme="cyan" aria-label="Xanh Cyan"></button>
+        <button class="color-dot-btn" data-theme="rainbow" aria-label="Cầu vồng"></button>
+        <button class="color-dot-btn" data-theme="white" aria-label="Trắng sáng"></button>
+      </div>
+
+      <div class="progress-area">
+        <div class="progress-bar" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="time-stamps">
+          <span id="currentTime">00:00</span>
+          <span id="totalTime">00:00</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="ctrl-btn mode-btn" id="shuffleBtn" title="Phát ngẫu nhiên (Shuffle)">
+          <svg class="icon-stroke" viewBox="0 0 24 24">
+            <polyline points="16 3 21 3 21 8"></polyline>
+            <line x1="4" y1="20" x2="21" y2="3"></line>
+            <polyline points="21 16 21 21 16 21"></polyline>
+            <line x1="15" y1="15" x2="21" y2="21"></line>
+            <line x1="4" y1="4" x2="9" y2="9"></line>
+          </svg>
+        </button>
+
+        <button class="ctrl-btn" id="prevBtn" title="Bài trước">
+          <svg class="icon-svg" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </button>
+
+        <button class="play-btn" id="playBtn" title="Phát / Tạm dừng">
+          <svg class="icon-svg" id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+
+        <button class="ctrl-btn" id="nextBtn" title="Bài tiếp theo">
+          <svg class="icon-svg" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+
+        <button class="ctrl-btn mode-btn" id="repeatBtn" title="Lặp lại (Tắt / Tất cả / 1 bài)">
+          <svg class="icon-stroke" viewBox="0 0 24 24">
+            <polyline points="17 1 21 5 17 9"></polyline>
+            <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+            <polyline points="7 23 3 19 7 15"></polyline>
+            <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+          </svg>
+          <span class="repeat-badge">1</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Cột phải -->
+    <div class="right-panel">
+      <div class="playlist-header">
+        <h2>Now Playing</h2>
+        <div class="header-right-tools">
+          <span class="mode-status" id="modeStatus">Tuần tự</span>
+        </div>
+      </div>
+
+      <div class="playlist-meta">
+        <span>PLAYLIST</span>
+        <span id="trackCounter">0 / 0</span>
+      </div>
+
+      <ul class="song-list" id="songList">
+        <li class="song-item" style="justify-content:center; color: var(--text-muted);">
+          Đang kết nối danh sách nhạc từ SoundCloud...
+        </li>
+      </ul>
+
+      <!-- Khung Room Chat nằm bên trong trình phát nhạc -->
+      <div class="right-chat-view" id="rightChatView">
+        <div class="chat-panel-wrapper" id="chatPanelWrapper" data-chat-theme="pink">
+          <div class="app" id="appRoot">
+            <div class="header">
+              <div class="header-left">
+                <span class="status-dot"></span>
+                <span class="room-title" id="currentRoomTitle">Quán Trà Chanh</span>
+                <span class="online-badge" id="onlineCount">1 online</span>
+              </div>
+              <div class="header-actions">
+                <button class="h-btn" id="btnProfile" title="Đổi tên & trạng thái">👤 <span id="myNameLabel">Khách</span></button>
+                <button class="h-btn" id="btnToggleUsers" title="Danh sách thành viên">👥</button>
+                <button class="h-btn" id="btnClear" title="Xóa khung chat">🗑</button>
+              </div>
+            </div>
+
+            <div class="room-tabs" id="roomTabs">
+              <div class="room-tab active" data-room="tra-chanh">🍋 Trà Chanh</div>
+              <div class="room-tab" data-room="chill-music">🎧 Chill & Nhạc</div>
+              <div class="room-tab" data-room="yahoo-360">✨ Yahoo! 360°</div>
+            </div>
+
+            <div class="pm-banner" id="pmBanner">
+              <span>🔒 Nhắn riêng tới: <strong id="pmTargetName"></strong></span>
+              <button class="pm-close" id="btnExitPm">Thoát</button>
+            </div>
+
+            <div class="main">
+              <div class="chat-col">
+                <div class="messages" id="messages"></div>
+                <div class="emoji-box" id="emojiBox"></div>
+
+                <div class="toolbar">
+                  <button class="t-btn" id="btnBold" title="In đậm"><b>B</b></button>
+                  <button class="t-btn" id="btnItalic" title="In nghiêng"><i>I</i></button>
+                  <button class="t-btn" id="btnUnderline" title="Gạch chân"><u>U</u></button>
+                  <input type="color" class="color-picker" id="colorPicker" value="#ff2e88" title="Màu chữ">
+                  <button class="t-btn" id="btnEmoji" title="Mặt cười">😊</button>
+                  <button class="t-btn" id="btnImg" title="Gửi ảnh qua link">🖼</button>
+                  <button class="t-btn" id="btnBuzz" title="Rung màn hình">🔔 BUZZ!</button>
+                  <label class="sound-label">
+                    <input type="checkbox" id="chkSound" checked> Âm
+                  </label>
+                </div>
+
+                <div class="input-area">
+                  <input type="text" class="chat-input" id="msgInput" placeholder="Nhập tin nhắn..." maxlength="400" autocomplete="off">
+                  <button class="send-btn" id="btnSend">Gửi</button>
+                </div>
+              </div>
+
+              <div class="users-sidebar" id="usersSidebar">
+                <div class="users-header">
+                  <span>THÀNH VIÊN</span>
+                  <span id="sidebarCount">1</span>
+                </div>
+                <div class="users-list" id="usersList"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Khung Game Cờ Caro Online & Xếp hạng -->
+      <div class="right-game-view" id="rightGameView">
+        <div class="caro-header">
+          <div class="caro-title">🎯 Cờ Caro Online</div>
+          <div class="caro-status-pill" id="caroStatusBadge">Chọn đối thủ</div>
+        </div>
+
+        <div class="caro-tabs">
+          <button type="button" class="caro-tab-btn active" data-tab="play_online">⚔️ Đấu Online</button>
+          <button type="button" class="caro-tab-btn" data-tab="leaderboard">🏆 Xếp hạng</button>
+        </div>
+
+        <div class="caro-score-actions-row" id="caroScoreRow">
+          <span class="caro-score-badge x" id="caroScoreX">🎧 Bạn: 0</span>
+          <span class="caro-score-badge d" id="caroScoreDraw">Hòa: 0</span>
+          <span class="caro-score-badge o" id="caroScoreO">🌐 Đối thủ: 0</span>
+          <button type="button" class="caro-mini-btn" id="caroZoomBtn">Phóng to</button>
+          <button type="button" class="caro-mini-btn" id="caroLeaveBtn" hidden>Đổi</button>
+          <button type="button" class="caro-mini-btn pink" id="caroResetBtn" hidden>Ván mới</button>
+        </div>
+
+        <div class="caro-timer-track" id="caroTimerTrack" hidden>
+          <div class="caro-timer-fill" id="caroTimerBarFill"></div>
+        </div>
+
+        <div class="caro-split-body">
+          <div class="caro-main-pane">
+            <!-- Bàn cờ 15x15 -->
+            <div class="caro-board-wrap" id="caroBoardWrap">
+              <canvas id="caroBoardCanvas" width="420" height="420"></canvas>
+            </div>
+
+            <!-- Bảng Xếp Hạng -->
+            <div class="caro-leaderboard-view" id="caroLeaderboardView">
+              <div class="caro-lb-head">
+                <div>
+                  <div class="caro-lb-title">Bảng Xếp Hạng Đấu Online</div>
+                  <div class="caro-lb-sub">Thắng +3đ • Hòa +1đ • Thua 0đ</div>
+                </div>
+                <button type="button" class="caro-mini-btn" id="caroRefreshLbBtn">🔄 Làm mới</button>
+              </div>
+              <div class="caro-my-rank-card" id="caroMyRankCard">
+                <span>Hạng của bạn: Chưa xếp hạng</span>
+              </div>
+              <div class="caro-lb-list" id="caroLbList"></div>
+            </div>
+          </div>
+
+          <!-- Danh sách người chơi bên phải (chỉ tên + nút Mời) -->
+          <div class="caro-players-sidebar">
+            <div class="caro-players-head">
+              <span>Người chơi</span>
+              <span id="caroPlayersCount">1</span>
+            </div>
+            <div class="caro-players-list" id="caroPlayersList"></div>
+          </div>
+        </div>
+
+        <!-- Thanh chat nhanh đồng bộ -->
+        <div class="caro-mini-chat">
+          <div class="caro-mini-last" id="caroMiniLastMsg">💬 Chào mừng bạn đến với Cờ Caro Online!</div>
+          <div class="caro-mini-input-row">
+            <input type="text" class="caro-mini-input" id="caroMiniInput" placeholder="💬 Nhắn nhanh vào phòng..." maxlength="200" autocomplete="off">
+            <button type="button" class="caro-mini-send" id="caroMiniSendBtn">Gửi</button>
+            <button type="button" class="caro-mini-openchat" id="caroOpenChatBtn">Chat ›</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Góc dưới bên phải -->
+      <div class="social-footer">
+        <button class="social-btn" id="shareWebBtn" title="Chia sẻ trang web">
+          <svg class="icon-stroke" style="width:13px;height:13px;" viewBox="0 0 24 24">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+          <span>Chia sẻ</span>
+        </button>
+
+        <a class="social-btn fb" href="https://web.facebook.com/qtksnb" target="_blank" rel="noopener noreferrer">
+          <svg class="icon-svg" style="width:13px;height:13px;" viewBox="0 0 24 24">
+            <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>
+          </svg>
+          <span>Facebook</span>
+        </a>
+
+        <a class="social-btn tt" href="https://www.tiktok.com/@1chai65" target="_blank" rel="noopener noreferrer">
+          <svg class="icon-svg" style="width:13px;height:13px;" viewBox="0 0 24 24">
+            <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/>
+          </svg>
+          <span>TikTok</span>
+        </a>
+
+        <a class="social-btn zl" href="https://zalo.me/0987196074" target="_blank" rel="noopener noreferrer">
+          <svg class="icon-svg" style="width:13px;height:13px;" viewBox="0 0 24 24">
+            <path d="M12 2C6.48 2 2 6.03 2 11c0 2.75 1.38 5.21 3.55 6.86L4.5 22l4.53-1.81c.95.26 1.95.41 2.97.41 5.52 0 10-4.03 10-9S17.52 2 12 2zm-2.4 11.5H6.2v-1.2l2.35-3.1H6.3V8h3.3v1.15L7.25 12.3h2.35v1.2zm2.8 0h-1.3V8h1.3v5.5zm4.5 0h-3.1V8h1.3v4.3h1.8v1.2z"/>
+          </svg>
+          <span>Zalo</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-ticker">
+    <div class="ticker-text">Sếp đang nghe nhạc được tạo bởi 1chai65 • Chúc bạn có những phút giây thư giãn tuyệt vời ==))</div>
+  </div>
+
+  <!-- Profile Modal -->
+  <div class="modal-backdrop" id="profileModal">
+    <div class="modal">
+      <div class="modal-head">
+        <span>👤 Hồ sơ của bạn</span>
+        <span style="cursor:pointer" onclick="closeModal('profileModal')">✕</span>
+      </div>
+      <div class="modal-body">
+        <label>Biệt danh của bạn</label>
+        <input type="text" id="inpNick" maxlength="20" placeholder="Nhập biệt danh...">
+        <label>Dòng trạng thái (Status)</label>
+        <input type="text" id="inpStatus" maxlength="40" placeholder="Đang nghe nhạc chill...">
+        <label>Biểu tượng Avatar</label>
+        <select id="inpAvatar">
+          <option value="😎">😎 Ngầu 2008</option>
+          <option value="🎧">🎧 Nghe nhạc Chill</option>
+          <option value="🍋">🍋 Trà chanh chém gió</option>
+          <option value="😊">😊 Mặt cười Meebo</option>
+          <option value="🌟">🌟 Ngôi sao Blog</option>
+          <option value="🐱">🐱 Mèo lười</option>
+        </select>
+      </div>
+      <div class="modal-foot">
+        <button class="t-btn" onclick="closeModal('profileModal')">Hủy</button>
+        <button class="send-btn" id="btnSaveProfile">Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- User Action Modal -->
+  <div class="modal-backdrop" id="userActionModal">
+    <div class="modal">
+      <div class="modal-head">
+        <span id="actUserTitle">Thành viên</span>
+        <span style="cursor:pointer" onclick="closeModal('userActionModal')">✕</span>
+      </div>
+      <div class="modal-body" id="actUserBody"></div>
+    </div>
+  </div>
+
+  <!-- Caro Invite Modal -->
+  <div class="modal-backdrop" id="caroInviteModal">
+    <div class="modal">
+      <div class="modal-head">
+        <span>🎮 Lời mời đấu Cờ Caro!</span>
+        <span style="cursor:pointer" id="btnDeclineCaroX">✕</span>
+      </div>
+      <div class="modal-body">
+        <div id="caroInviteText" style="font-size:13px;line-height:1.45;color:#e2e8f0;"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="t-btn" id="btnDeclineCaro">Từ chối</button>
+        <button class="send-btn" id="btnAcceptCaro">Vào bàn ngay</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <audio id="audioPlayer" crossorigin="anonymous"></audio>
+
+  <script src="https://w.soundcloud.com/player/api.js"></script>
+  <script>
+    const thumbColors = [
+      "linear-gradient(135deg,#ff2e88,#7928ca)",
+      "linear-gradient(135deg,#00f5d4,#0284c7)",
+      "linear-gradient(135deg,#f59e0b,#ef4444)",
+      "linear-gradient(135deg,#8b5cf6,#ec4899)",
+      "linear-gradient(135deg,#10b981,#3b82f6)"
+    ];
+
+    let songs = [];
+    let currentIndex = 0;
+    let isPlaying = false;
+    let isShuffle = false;
+    let repeatMode = 0;
+    let waveTheme = 'pink';
+
+    const scIframe = document.getElementById('sc-widget');
+    const scWidget = SC.Widget(scIframe);
+    const audio = document.getElementById('audioPlayer');
+
+    const songListEl = document.getElementById('songList');
+    const vinylDisc = document.getElementById('vinylDisc');
+    const playBtn = document.getElementById('playBtn');
+    const playIcon = document.getElementById('playIcon');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const shuffleBtn = document.getElementById('shuffleBtn');
+    const repeatBtn = document.getElementById('repeatBtn');
+    const modeStatus = document.getElementById('modeStatus');
+    const titleWrapper = document.getElementById('titleWrapper');
+    const currentTitle = document.getElementById('currentTitle');
+    const currentArtist = document.getElementById('currentArtist');
+    const trackCounter = document.getElementById('trackCounter');
+    const progressBar = document.getElementById('progressBar');
+    const progressFill = document.getElementById('progressFill');
+    const currentTimeEl = document.getElementById('currentTime');
+    const totalTimeEl = document.getElementById('totalTime');
+    const offlineBtn = document.getElementById('offlineBtn');
+    const onlineBtn = document.getElementById('onlineBtn');
+    const roomChatBtn = document.getElementById('roomChatBtn');
+    const gameBtn = document.getElementById('gameBtn');
+    const offlineBtnText = document.getElementById('offlineBtnText');
+    const clearOfflineBtn = document.getElementById('clearOfflineBtn');
+    const offlineInput = document.getElementById('offlineInput');
+    const shareWebBtn = document.getElementById('shareWebBtn');
+    const toastEl = document.getElementById('toast');
+
+    function escapeHtmlSafe(str) {
+      return String(str == null ? '' : str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function cleanSongTitle(rawTitle) {
+      if (!rawTitle) return "";
+      let cleaned = rawTitle
+        .replace(/https?:\/\/\S+/gi, '')
+        .replace(/#\S+/g, '')
+        .split('//')[0]
+        .split('|')[0]
+        .replace(/\[\s*.*?remix.*?\s*\]/gi, '')
+        .replace(/\(\s*full\s*hd\s*\)/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return (cleaned || rawTitle).toUpperCase();
+    }
+
+    function formatMs(ms) {
+      if (!ms || isNaN(ms)) return "--:--";
+      const totalSec = Math.floor(ms / 1000);
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function updateLeftTitle(titleText) {
+      currentTitle.classList.remove('marquee-active');
+      currentTitle.textContent = titleText;
+      currentTitle.title = titleText;
+      requestAnimationFrame(() => {
+        if (currentTitle.scrollWidth > titleWrapper.clientWidth) {
+          currentTitle.classList.add('marquee-active');
+        }
+      });
+    }
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastEl._timer);
+      toastEl._timer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+    }
+
+    function syncSoundCloudMetadata() {
+      scWidget.getSounds((scSounds) => {
+        if (!scSounds || !scSounds.length) return;
+        let hasUpdated = false;
+        scSounds.forEach((s, idx) => {
+          if (songs[idx] && songs[idx].isSC && s.title && !songs[idx].isLoadedMeta) {
+            songs[idx].title = cleanSongTitle(s.title);
+            songs[idx].fullTitle = s.title;
+            songs[idx].artist = s.user && s.user.username ? s.user.username : "";
+            songs[idx].duration = formatMs(s.duration);
+            songs[idx].durationMs = s.duration || 0;
+            songs[idx].isLoadedMeta = true;
+            hasUpdated = true;
+            if (idx === currentIndex) {
+              updateLeftTitle(songs[idx].title);
+              currentArtist.textContent = songs[idx].artist;
+              totalTimeEl.textContent = songs[idx].duration;
+            }
+          }
+        });
+        if (hasUpdated) renderPlaylist();
+      });
+    }
+
+    scWidget.bind(SC.Widget.Events.READY, () => {
+      scWidget.getSounds((scSounds) => {
+        if (scSounds && scSounds.length > 0) {
+          songs = scSounds.map((s, idx) => {
+            const hasTitle = Boolean(s.title);
+            return {
+              title: hasTitle ? cleanSongTitle(s.title) : `ĐANG TẢI TÊN BÀI ${idx + 1}...`,
+              fullTitle: hasTitle ? s.title : `Bài hát ${idx + 1}`,
+              artist: s.user && s.user.username ? s.user.username : "",
+              duration: formatMs(s.duration),
+              durationMs: s.duration || 0,
+              isSC: true,
+              scIndex: idx,
+              isLoadedMeta: hasTitle
+            };
+          });
+          loadSong(0, false);
+          let retryCount = 0;
+          const syncInterval = setInterval(() => {
+            syncSoundCloudMetadata();
+            retryCount++;
+            if (songs.every(item => !item.isSC || item.isLoadedMeta) || retryCount >= 10) {
+              clearInterval(syncInterval);
+            }
+          }, 2500);
+        } else {
+          scWidget.getCurrentSound((s) => {
+            if (!s) {
+              songListEl.innerHTML = '<li class="song-item" style="justify-content:center;">Không tải được danh sách SoundCloud.</li>';
+              return;
+            }
+            songs = [{
+              title: cleanSongTitle(s.title),
+              fullTitle: s.title,
+              artist: s.user && s.user.username ? s.user.username : "",
+              duration: formatMs(s.duration),
+              durationMs: s.duration || 0,
+              isSC: true,
+              scIndex: 0,
+              isLoadedMeta: true
+            }];
+            loadSong(0, false);
+          });
+        }
+      });
+    });
+
+    scWidget.bind(SC.Widget.Events.PLAY_PROGRESS, (data) => {
+      const currentSong = songs[currentIndex];
+      if (!currentSong || !currentSong.isSC) return;
+      if (data.relativePosition !== undefined) progressFill.style.width = `${data.relativePosition * 100}%`;
+      if (data.currentPosition !== undefined) currentTimeEl.textContent = formatMs(data.currentPosition);
+    });
+
+    scWidget.bind(SC.Widget.Events.PLAY, () => {
+      const currentSong = songs[currentIndex];
+      if (currentSong && currentSong.isSC) {
+        isPlaying = true;
+        vinylDisc.classList.add('playing');
+        playIcon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+        scWidget.getCurrentSound((sound) => {
+          if (sound && sound.title) {
+            currentSong.title = cleanSongTitle(sound.title);
+            currentSong.fullTitle = sound.title;
+            currentSong.artist = sound.user && sound.user.username ? sound.user.username : "";
+            currentSong.duration = formatMs(sound.duration);
+            currentSong.isLoadedMeta = true;
+            updateLeftTitle(currentSong.title);
+            currentArtist.textContent = currentSong.artist;
+            totalTimeEl.textContent = currentSong.duration;
+            renderPlaylist();
+          }
+        });
+        syncSoundCloudMetadata();
+      }
+    });
+
+    scWidget.bind(SC.Widget.Events.PAUSE, () => {
+      const currentSong = songs[currentIndex];
+      if (currentSong && currentSong.isSC) {
+        isPlaying = false;
+        vinylDisc.classList.remove('playing');
+        playIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+        renderPlaylist();
+      }
+    });
+
+    scWidget.bind(SC.Widget.Events.FINISH, () => {
+      const currentSong = songs[currentIndex];
+      if (currentSong && currentSong.isSC) handleSongEnded();
+    });
+
+    const chatPanelWrapper = document.getElementById('chatPanelWrapper');
+    const themeDefaultTextColors = { pink: '#ff85b8', cyan: '#67e8f9', rainbow: '#d8b4fe', white: '#f8fafc' };
+
+    function applyChatTheme(theme) {
+      if (chatPanelWrapper) chatPanelWrapper.setAttribute('data-chat-theme', theme);
+      document.querySelectorAll('.modal-backdrop').forEach(m => m.setAttribute('data-chat-theme', theme));
+      if (typeof fmt !== 'undefined') {
+        const picker = document.getElementById('colorPicker');
+        if (!picker || !picker.dataset.userPicked) {
+          fmt.color = themeDefaultTextColors[theme] || '#ff85b8';
+          if (picker) {
+            const hexMap = { pink: '#ff2e88', cyan: '#00f5d4', rainbow: '#c084fc', white: '#ffffff' };
+            picker.value = hexMap[theme] || '#ff2e88';
+          }
+        }
+      }
+    }
+
+    document.querySelectorAll('.color-dot-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.color-dot-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        waveTheme = btn.dataset.theme;
+        applyChatTheme(waveTheme);
+      });
+    });
+
+    shareWebBtn.addEventListener('click', async () => {
+      const shareData = { title: '1chai65 - Chill Music Player', text: 'Nghe nhạc chill cùng 1chai65!', url: window.location.href };
+      if (navigator.share && window.location.protocol.startsWith('http')) {
+        try { await navigator.share(shareData); } catch (e) {}
+      } else {
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          showToast('Đã sao chép liên kết trang web!');
+        } catch (e) {
+          showToast('Trang nghe nhạc 1chai65!');
+        }
+      }
+    });
+
+    function updateModeUI() {
+      shuffleBtn.classList.toggle('active', isShuffle);
+      repeatBtn.classList.remove('active', 'repeat-one');
+      if (repeatMode === 1) repeatBtn.classList.add('active');
+      else if (repeatMode === 2) repeatBtn.classList.add('active', 'repeat-one');
+      const labels = [];
+      if (isShuffle) labels.push('Ngẫu nhiên');
+      if (repeatMode === 1) labels.push('Lặp tất cả');
+      if (repeatMode === 2) labels.push('Lặp 1 bài');
+      modeStatus.textContent = labels.length ? labels.join(' • ') : 'Tuần tự';
+    }
+
+    shuffleBtn.addEventListener('click', () => { isShuffle = !isShuffle; updateModeUI(); });
+    repeatBtn.addEventListener('click', () => { repeatMode = (repeatMode + 1) % 3; updateModeUI(); });
+
+    function getRandomIndex() {
+      if (songs.length <= 1) return currentIndex;
+      let nextIdx;
+      do { nextIdx = Math.floor(Math.random() * songs.length); } while (nextIdx === currentIndex);
+      return nextIdx;
+    }
+
+    let audioCtx, analyser, dataArray, sourceNode;
+    const circleCanvas = document.getElementById('circleWaveCanvas');
+    const cCtx = circleCanvas.getContext('2d');
+
+    function initAudioVisualizer() {
+      if (audioCtx) return;
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 128;
+        analyser.smoothingTimeConstant = 0.78;
+        sourceNode = audioCtx.createMediaElementSource(audio);
+        sourceNode.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+      } catch (e) { analyser = null; }
+    }
+
+    let wavePhase = 0;
+    function getThemeColors(hueShift) {
+      if (waveTheme === 'cyan') return { stroke1: '#00f5d4', stroke2: 'rgba(56, 189, 248, 0.55)', glow: '#00f5d4' };
+      if (waveTheme === 'white') return { stroke1: '#ffffff', stroke2: 'rgba(226, 232, 240, 0.55)', glow: '#ffffff' };
+      if (waveTheme === 'rainbow') {
+        const h1 = Math.floor(hueShift % 360), h2 = Math.floor((hueShift + 120) % 360);
+        return { stroke1: `hsl(${h1}, 95%, 62%)`, stroke2: `hsla(${h2}, 95%, 62%, 0.6)`, glow: `hsl(${h1}, 95%, 60%)` };
+      }
+      return { stroke1: '#ff2e88', stroke2: 'rgba(192, 132, 252, 0.6)', glow: '#ff2e88' };
+    }
+
+    function drawSmoothClosedWave(cx, cy, points, strokeStyle, lineWidth, glowColor) {
+      const n = points.length;
+      cCtx.save();
+      cCtx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const p0 = points[i], p1 = points[(i + 1) % n];
+        if (i === 0) {
+          const prev = points[n - 1];
+          cCtx.moveTo((prev.x + p0.x) / 2, (prev.y + p0.y) / 2);
+        }
+        cCtx.quadraticCurveTo(p0.x, p0.y, (p0.x + p1.x) / 2, (p0.y + p1.y) / 2);
+      }
+      cCtx.closePath();
+      cCtx.lineWidth = lineWidth;
+      cCtx.strokeStyle = strokeStyle;
+      cCtx.shadowBlur = 18;
+      cCtx.shadowColor = glowColor;
+      cCtx.stroke();
+      cCtx.restore();
+    }
+
+    function renderVisualizer() {
+      requestAnimationFrame(renderVisualizer);
+      wavePhase += isPlaying ? 0.055 : 0.015;
+      cCtx.clearRect(0, 0, circleCanvas.width, circleCanvas.height);
+      const cx = circleCanvas.width / 2, cy = circleCanvas.height / 2, baseRadius = 172, segments = 64;
+      let bassSum = 0;
+      const freqValues = new Array(segments).fill(0);
+      const currentSong = songs[currentIndex];
+      if (analyser && isPlaying && currentSong && !currentSong.isSC) {
+        analyser.getByteFrequencyData(dataArray);
+        for (let i = 0; i < 10; i++) bassSum += dataArray[i] || 0;
+        for (let i = 0; i < segments; i++) {
+          const mirrorIdx = i < segments / 2 ? i : segments - 1 - i;
+          const idx = Math.floor((mirrorIdx / (segments / 2)) * (dataArray.length * 0.65));
+          freqValues[i] = (dataArray[idx] || 0) / 255;
+        }
+      } else if (isPlaying) {
+        for (let i = 0; i < segments; i++) {
+          freqValues[i] = Math.abs(Math.sin(wavePhase * 1.4 + i * 0.25)) * 0.65 + Math.abs(Math.cos(wavePhase * 2.1 - i * 0.15)) * 0.35;
+        }
+        bassSum = (Math.sin(wavePhase * 2.5) * 0.5 + 0.5) * 1800;
+      } else {
+        for (let i = 0; i < segments; i++) freqValues[i] = 0.08 + Math.sin(wavePhase + i * 0.2) * 0.04;
+      }
+      vinylDisc.style.transform = `scale(${(isPlaying ? 1 + Math.min(1, bassSum / 2200) * 0.055 : 1).toFixed(3)})`;
+      const outerPoints = [], innerPoints = [];
+      for (let i = 0; i < segments; i++) {
+        const angle = (i / segments) * Math.PI * 2 - Math.PI / 2, amp = freqValues[i];
+        const r1 = baseRadius + amp * 42 + Math.sin(i * 0.35 + wavePhase * 1.8) * (isPlaying ? 6 : 2);
+        const r2 = baseRadius - 4 + amp * 28 + Math.cos(i * 0.25 - wavePhase * 1.5) * (isPlaying ? 5 : 2);
+        outerPoints.push({ x: cx + Math.cos(angle) * r1, y: cy + Math.sin(angle) * r1 });
+        innerPoints.push({ x: cx + Math.cos(angle) * r2, y: cy + Math.sin(angle) * r2 });
+      }
+      const colors = getThemeColors(wavePhase * 28);
+      drawSmoothClosedWave(cx, cy, innerPoints, colors.stroke2, 2.5, colors.glow);
+      drawSmoothClosedWave(cx, cy, outerPoints, colors.stroke1, 3.5, colors.glow);
+    }
+
+    function renderPlaylist() {
+      songListEl.innerHTML = '';
+      songs.forEach((song, idx) => {
+        const li = document.createElement('li');
+        li.className = `song-item ${idx === currentIndex ? 'active' : ''}`;
+        li.title = song.fullTitle || song.title;
+        const indexDisplay = idx === currentIndex && isPlaying ? '<span class="eq-bars"><span></span><span></span><span></span></span>' : String(idx + 1).padStart(2, '0');
+        li.innerHTML = `<span class="song-index">${indexDisplay}</span><div class="song-thumb" style="background:${thumbColors[idx % thumbColors.length]}">♪</div><span class="song-name">${escapeHtmlSafe(song.title)}</span><span class="song-duration">${escapeHtmlSafe(song.duration)}</span>`;
+        li.addEventListener('click', () => loadSong(idx, true));
+        songListEl.appendChild(li);
+      });
+    }
+
+    function loadSong(index, autoPlay = false) {
+      if (!songs.length) return;
+      currentIndex = index;
+      const song = songs[currentIndex];
+      updateLeftTitle(song.title);
+      currentArtist.textContent = song.artist;
+      totalTimeEl.textContent = song.duration;
+      trackCounter.textContent = `${currentIndex + 1} / ${songs.length}`;
+      progressFill.style.width = '0%';
+      currentTimeEl.textContent = '00:00';
+      if (song.isSC) {
+        audio.pause();
+        scWidget.skip(song.scIndex);
+        if (autoPlay) scWidget.play(); else { scWidget.pause(); renderPlaylist(); }
+      } else {
+        scWidget.pause();
+        audio.src = song.src;
+        if (autoPlay) playSong(); else renderPlaylist();
+      }
+    }
+
+    function playSong() {
+      const song = songs[currentIndex];
+      if (!song) return;
+      if (song.isSC) { scWidget.play(); }
+      else {
+        initAudioVisualizer();
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        audio.play().catch(() => { isPlaying = false; });
+      }
+      isPlaying = true;
+      vinylDisc.classList.add('playing');
+      playIcon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+      renderPlaylist();
+    }
+
+    function pauseSong() {
+      const song = songs[currentIndex];
+      isPlaying = false;
+      if (song && song.isSC) scWidget.pause(); else audio.pause();
+      vinylDisc.classList.remove('playing');
+      playIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+      renderPlaylist();
+    }
+
+    let offlineMode = false, onlineSongs = [], onlineIndex = 0, savedTracks = [];
+
+    function stopPlaybackUI() {
+      isPlaying = false;
+      audio.pause();
+      scWidget.pause();
+      vinylDisc.classList.remove('playing');
+      playIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+    }
+
+    function openTrackDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('chai65-player', 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('tracks', { keyPath: 'id', autoIncrement: true });
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function dbGetAllTracks() {
+      const db = await openTrackDB();
+      return new Promise((res, rej) => { const r = db.transaction('tracks', 'readonly').objectStore('tracks').getAll(); r.onsuccess = () => res(r.result || []); r.onerror = () => rej(r.error); });
+    }
+    async function dbAddTracks(items) {
+      const db = await openTrackDB();
+      return new Promise((res, rej) => { const tx = db.transaction('tracks', 'readwrite'); const s = tx.objectStore('tracks'); items.forEach(i => s.add(i)); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+    }
+    async function dbClearTracks() {
+      const db = await openTrackDB();
+      return new Promise((res, rej) => { const tx = db.transaction('tracks', 'readwrite'); tx.objectStore('tracks').clear(); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+    }
+
+    const rightPanelEl = document.querySelector('.right-panel');
+    const rightPanelTitleEl = rightPanelEl.querySelector('.playlist-header h2');
+    let rightPanelMode = 'playlist'; // 'playlist' | 'chat' | 'game'
+
+    function updateSourceButtons() {
+      const inPlaylist = rightPanelMode === 'playlist';
+      onlineBtn.classList.toggle('active', inPlaylist && !offlineMode);
+      offlineBtn.classList.toggle('active', inPlaylist && offlineMode);
+      roomChatBtn.classList.toggle('active', rightPanelMode === 'chat');
+      gameBtn.classList.toggle('active', rightPanelMode === 'game');
+      clearOfflineBtn.hidden = !(offlineMode && savedTracks.length);
+      offlineBtnText.textContent = savedTracks.length
+        ? (offlineMode ? `Offline (${savedTracks.length}) +` : `Offline (${savedTracks.length})`)
+        : 'Offline';
+    }
+
+    function setRightPanelMode(mode) {
+      rightPanelMode = mode;
+      rightPanelEl.classList.toggle('chat-mode', mode === 'chat');
+      rightPanelEl.classList.toggle('game-mode', mode === 'game');
+      rightPanelTitleEl.textContent = mode === 'chat' ? 'Chat' : 'Now Playing';
+      modeStatus.style.display = mode === 'playlist' ? '' : 'none';
+      updateSourceButtons();
+      if (mode === 'chat') {
+        const msgBox = document.getElementById('messages');
+        if (msgBox) msgBox.scrollTop = msgBox.scrollHeight;
+      } else if (mode === 'game') {
+        if (typeof refreshCaroLeaderboard === 'function') refreshCaroLeaderboard();
+        if (typeof resizeAndDrawCaroBoard === 'function') requestAnimationFrame(resizeAndDrawCaroBoard);
+      }
+    }
+
+    function trackToSong(track) {
+      const cleanName = track.name.replace(/\.[^/.]+$/, "");
+      return { title: cleanSongTitle(cleanName), fullTitle: cleanName, artist: "Offline • 1chai65", duration: "--:--", src: URL.createObjectURL(track.blob), isSC: false, isLoadedMeta: true };
+    }
+    function revokeOfflineUrls() { songs.forEach(s => { if (!s.isSC && s.src) URL.revokeObjectURL(s.src); }); }
+
+    function enterOffline(startIndex, autoPlay) {
+      stopPlaybackUI();
+      if (!offlineMode) { onlineSongs = songs; onlineIndex = currentIndex; offlineMode = true; }
+      else revokeOfflineUrls();
+      songs = savedTracks.map(trackToSong);
+      updateSourceButtons();
+      loadSong(Math.min(startIndex, songs.length - 1), autoPlay);
+    }
+
+    function goOnline(message) {
+      if (!offlineMode) return;
+      stopPlaybackUI();
+      revokeOfflineUrls();
+      songs = onlineSongs;
+      onlineSongs = [];
+      offlineMode = false;
+      updateSourceButtons();
+      loadSong(Math.min(onlineIndex, Math.max(songs.length - 1, 0)), false);
+      if (message) showToast(message);
+    }
+
+    roomChatBtn.addEventListener('click', () => setRightPanelMode(rightPanelMode === 'chat' ? 'playlist' : 'chat'));
+    gameBtn.addEventListener('click', () => setRightPanelMode(rightPanelMode === 'game' ? 'playlist' : 'game'));
+
+    offlineBtn.addEventListener('click', () => {
+      const wasSecondary = rightPanelMode !== 'playlist';
+      if (wasSecondary) setRightPanelMode('playlist');
+      if (!offlineMode && savedTracks.length) {
+        enterOffline(0, true);
+        showToast(`Đã mở ${savedTracks.length} bài offline đã lưu`);
+      } else if (offlineMode && wasSecondary) {
+        updateSourceButtons();
+      } else {
+        offlineInput.click();
+      }
+    });
+
+    onlineBtn.addEventListener('click', () => {
+      const wasSecondary = rightPanelMode !== 'playlist';
+      if (wasSecondary) setRightPanelMode('playlist');
+      if (!offlineMode) {
+        updateSourceButtons();
+        if (!wasSecondary) showToast('Đang ở chế độ nhạc online');
+        return;
+      }
+      goOnline('Đã chuyển sang nhạc online');
+    });
+
+    clearOfflineBtn.addEventListener('click', async () => {
+      if (!confirm('Xóa toàn bộ nhạc offline đã lưu trong trình duyệt?')) return;
+      try { await dbClearTracks(); } catch (e) {}
+      savedTracks = [];
+      goOnline();
+      updateSourceButtons();
+      showToast('Đã xóa nhạc offline đã lưu');
+    });
+
+    async function loadSavedTracks() {
+      try {
+        savedTracks = await dbGetAllTracks();
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+      } catch (e) { savedTracks = []; }
+      updateSourceButtons();
+    }
+
+    offlineInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files);
+      offlineInput.value = '';
+      if (!files.length) return;
+      const newItems = files.map(file => ({ name: file.name, blob: file }));
+      const firstNewIndex = savedTracks.length;
+      let saved = true;
+      try {
+        await dbAddTracks(newItems);
+        savedTracks = await dbGetAllTracks();
+      } catch (err) {
+        saved = false;
+        savedTracks = savedTracks.concat(newItems.map((it, i) => ({ id: 'tmp' + Date.now() + i, ...it })));
+      }
+      enterOffline(firstNewIndex, true);
+      showToast(saved ? `Đã lưu thêm ${files.length} bài • tổng ${savedTracks.length} bài offline` : 'Trình duyệt không cho lưu nhạc, chỉ dùng phiên này');
+    });
+
+    playBtn.addEventListener('click', () => (isPlaying ? pauseSong() : playSong()));
+    prevBtn.addEventListener('click', () => loadSong(isShuffle ? getRandomIndex() : (currentIndex - 1 + songs.length) % songs.length, true));
+    nextBtn.addEventListener('click', () => loadSong(isShuffle ? getRandomIndex() : (currentIndex + 1) % songs.length, true));
+
+    audio.addEventListener('timeupdate', () => {
+      if (!audio.duration) return;
+      progressFill.style.width = `${(audio.currentTime / audio.duration) * 100}%`;
+      currentTimeEl.textContent = `${String(Math.floor(audio.currentTime / 60)).padStart(2, '0')}:${String(Math.floor(audio.currentTime % 60)).padStart(2, '0')}`;
+    });
+
+    audio.addEventListener('loadedmetadata', () => {
+      if (!audio.duration || isNaN(audio.duration)) return;
+      const formatted = `${String(Math.floor(audio.duration / 60)).padStart(2, '0')}:${String(Math.floor(audio.duration % 60)).padStart(2, '0')}`;
+      totalTimeEl.textContent = formatted;
+      if (songs[currentIndex]) songs[currentIndex].duration = formatted;
+      renderPlaylist();
+    });
+
+    progressBar.addEventListener('click', (e) => {
+      const ratio = Math.max(0, Math.min(1, e.offsetX / progressBar.clientWidth));
+      const song = songs[currentIndex];
+      if (!song) return;
+      if (song.isSC) scWidget.getDuration((dur) => { if (dur) scWidget.seekTo(dur * ratio); });
+      else if (audio.duration) audio.currentTime = ratio * audio.duration;
+    });
+
+    function handleSongEnded() {
+      if (repeatMode === 2) {
+        const song = songs[currentIndex];
+        if (song && song.isSC) { scWidget.seekTo(0); scWidget.play(); }
+        else { audio.currentTime = 0; playSong(); }
+      } else if (isShuffle) loadSong(getRandomIndex(), true);
+      else if (currentIndex < songs.length - 1) loadSong(currentIndex + 1, true);
+      else if (repeatMode === 1) loadSong(0, true);
+      else pauseSong();
+    }
+
+    audio.addEventListener('ended', handleSongEnded);
+    updateModeUI();
+    renderVisualizer();
+    loadSavedTracks();
+  </script>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script>
+  const ADMIN_COMMAND_HASH = "a53bc037f005dd043c3ebb3e19cc93f8112336ec457376749bde75f131e09d05";
+  const PAGE_LOAD_TS = Date.now();
+  async function sha256Hex(text) {
+    if (!(window.crypto && crypto.subtle)) return "";
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+  const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyDIYF11cN1mE8GsSLg51Xu-nTGOsd15b0k",
+    authDomain: "chai65.firebaseapp.com",
+    databaseURL: "https://chai65-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "chai65",
+    storageBucket: "chai65.firebasestorage.app",
+    messagingSenderId: "505391683458",
+    appId: "1:505391683458:web:b274b9f9130c3338dea19b",
+    measurementId: "G-MF3RLNF7HC"
+  };
+
+  const ROOMS = { "tra-chanh": "Quán Trà Chanh", "chill-music": "Chill & Nghe Nhạc", "yahoo-360": "Blog Yahoo! 360°" };
+  const EMOJIS = ["😊","😂","🤣","😍","😎","😭","😡","😱","👍","❤️","🔥","🎉","🎧","🎵","🍋","☕","✨","😜","🤔","😴","👏","🙌","💯","💔"];
+
+  const myId = localStorage.getItem("meebo_uid") || ("u_" + Math.random().toString(36).substring(2, 9));
+  localStorage.setItem("meebo_uid", myId);
+
+  let myUser = {
+    id: myId,
+    name: localStorage.getItem("meebo_nick") || ("Khách_" + Math.floor(100 + Math.random() * 899)),
+    status: localStorage.getItem("meebo_status") || "Đang chill cùng nhạc...",
+    avatar: localStorage.getItem("meebo_avatar") || "🎧",
+    role: "user",
+    muted: false,
+    lastSeen: Date.now()
+  };
+
+  let currentRoom = "tra-chanh";
+  let pmTarget = null;
+  let fmt = { bold: false, italic: false, underline: false, color: "#ff85b8" };
+  let onlineUsers = {};
+  let roomMessages = { "tra-chanh": [], "chill-music": [], "yahoo-360": [] };
+  let mutedIds = new Set();
+  let kickedIds = new Set();
+  let modIds = new Set();
+
+  let db = null;
+  let useFirebase = false;
+  const bc = new BroadcastChannel("meebo_1chai65_channel");
+
+  function syncPresenceStore(incomingUser) {
+    if (incomingUser && incomingUser.id) {
+      onlineUsers[incomingUser.id] = { ...incomingUser, lastSeen: incomingUser.lastSeen || Date.now() };
+    }
+    const now = Date.now();
+    Object.keys(onlineUsers).forEach(uid => {
+      if (uid !== myId && now - (onlineUsers[uid].lastSeen || 0) > 25000) delete onlineUsers[uid];
+    });
+    if (!onlineUsers[myId]) onlineUsers[myId] = { ...myUser, lastSeen: now };
+  }
+
+  if (FIREBASE_CONFIG.databaseURL && FIREBASE_CONFIG.databaseURL.trim() !== "") {
+    try {
+      const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
+      db = app.database();
+      useFirebase = true;
+    } catch (e) {
+      console.warn("Firebase fallback:", e);
+    }
+  }
+
+  function playTone(type) {
+    if (!document.getElementById("chkSound").checked) return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      if (type === "buzz") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(140, ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(90, ctx.currentTime + 0.35);
+        gain.gain.setValueAtTime(0.18, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.38);
+        osc.start(); osc.stop(ctx.currentTime + 0.38);
+      } else {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(660, ctx.currentTime);
+        osc.frequency.setValueAtTime(880, ctx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.005, ctx.currentTime + 0.18);
+        osc.start(); osc.stop(ctx.currentTime + 0.18);
+      }
+    } catch (e) {}
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+  function formatTime(ts) { return new Date(ts || Date.now()).toTimeString().slice(0, 5); }
+  function parseText(text) {
+    return escapeHtml(text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener" style="color:#38bdf8;text-decoration:underline;">$1</a>');
+  }
+
+  function updateCaroMiniChat() {
+    const el = document.getElementById("caroMiniLastMsg");
+    if (!el) return;
+    const list = (roomMessages[currentRoom] || []).filter(m => m.type !== "pm" || m.toId === myId || m.senderId === myId);
+    const last = list[list.length - 1];
+    if (!last) { el.textContent = `💬 ${ROOMS[currentRoom]} (${Object.keys(onlineUsers).length} online)`; return; }
+    if (last.type === "system") el.textContent = last.text;
+    else if (last.type === "buzz") el.textContent = `🔔 ${last.senderName} đã gửi BUZZ!`;
+    else if (last.imgUrl) el.textContent = `${last.senderName}: [Hình ảnh]`;
+    else el.textContent = `${last.senderName}: ${last.text}`;
+  }
+
+  function renderMessages() {
+    const box = document.getElementById("messages");
+    const list = roomMessages[currentRoom] || [];
+    box.innerHTML = "";
+    list.forEach(m => {
+      if (m.type === "pm" && m.toId !== myId && m.senderId !== myId) return;
+      const div = document.createElement("div");
+      if (m.type === "system") {
+        div.className = "msg system";
+        div.innerHTML = `<span class="msg-time">[${formatTime(m.ts)}]</span> ${escapeHtml(m.text)}`;
+      } else if (m.type === "buzz") {
+        div.className = "msg buzz";
+        div.innerHTML = `<span class="msg-time">[${formatTime(m.ts)}]</span> 🔔 <strong>${escapeHtml(m.senderName)}</strong> đã gửi một cú BUZZZ!`;
+      } else {
+        div.className = "msg" + (m.type === "pm" ? " pm" : "");
+        let badge = "";
+        if (m.role === "admin") badge = `<span class="badge-admin">ADMIN</span>`;
+        else if (m.role === "mod" || modIds.has(m.senderId)) badge = `<span class="badge-mod">MOD</span>`;
+        const pmTag = m.type === "pm" ? ` <span style="color:#fbbf24;font-size:11px;">(nhắn riêng tới ${escapeHtml(m.toName)})</span>` : "";
+        let styleStr = `color:${escapeHtml(m.color || "#f1f5f9")};`;
+        if (m.bold) styleStr += "font-weight:bold;";
+        if (m.italic) styleStr += "font-style:italic;";
+        if (m.underline) styleStr += "text-decoration:underline;";
+        const bodyHtml = m.imgUrl
+          ? `<img src="${escapeHtml(m.imgUrl)}" class="chat-img" onclick="window.open(this.src,'_blank')" onerror="this.style.display='none'">`
+          : `<span style="${styleStr}">${parseText(m.text)}</span>`;
+        div.innerHTML = `<span class="msg-time">[${formatTime(m.ts)}]</span>${badge}<span class="msg-author" data-uid="${escapeHtml(m.senderId)}">${escapeHtml(m.senderName)}</span>${pmTag}: ${bodyHtml}`;
+      }
+      box.appendChild(div);
+    });
+    box.scrollTop = box.scrollHeight;
+    updateCaroMiniChat();
+  }
+
+  document.getElementById("messages").addEventListener("click", e => {
+    const a = e.target.closest(".msg-author");
+    if (a && a.dataset.uid) openUserAction(a.dataset.uid);
+  });
+
+  function renderUsers() {
+    const listEl = document.getElementById("usersList");
+    listEl.innerHTML = "";
+    const usersArr = Object.values(onlineUsers);
+    document.getElementById("onlineCount").textContent = usersArr.length + " online";
+    document.getElementById("sidebarCount").textContent = usersArr.length;
+    document.getElementById("myNameLabel").textContent = myUser.name;
+
+    usersArr.forEach(u => {
+      const item = document.createElement("div");
+      item.className = "user-item";
+      item.onclick = () => openUserAction(u.id);
+      let roleTag = u.role === "admin" ? "👑 " : ((u.role === "mod" || modIds.has(u.id)) ? "🛡 " : "");
+      const muteTag = mutedIds.has(u.id) ? "🔇 " : "";
+      item.innerHTML = `<span class="user-avatar">${escapeHtml(u.avatar || "😊")}</span><div class="user-info"><div class="user-name">${roleTag}${muteTag}${escapeHtml(u.name)}</div><div class="user-status">${escapeHtml(u.status || "")}</div></div>`;
+      listEl.appendChild(item);
+    });
+
+    if (typeof renderCaroPlayersSidebar === "function") renderCaroPlayersSidebar();
+  }
+
+  function pushSystemMsg(text) {
+    roomMessages[currentRoom].push({ id: Date.now() + "_" + Math.random(), type: "system", text, ts: Date.now() });
+    renderMessages();
+  }
+
+  function broadcastEvent(payload) {
+    if (useFirebase && db) {
+      if (payload.kind === "msg") db.ref("meebo_rooms/" + payload.room + "/messages").push(payload.data);
+      else if (payload.kind === "presence") db.ref("meebo_presence/" + myId).set(myUser);
+      else if (payload.kind === "mod_action") db.ref("meebo_actions").push(payload);
+    } else {
+      bc.postMessage(payload);
+    }
+  }
+
+  function sendMessage(customObj = null, overrideText = null) {
+    if (kickedIds.has(myId)) { alert("Bạn đã bị mời khỏi phòng chat này."); return; }
+    if (mutedIds.has(myId) && myUser.role !== "admin") { pushSystemMsg("Bạn đang bị tạm khóa chat (Mute)."); return; }
+
+    const input = document.getElementById("msgInput");
+    const raw = overrideText !== null ? overrideText.trim() : input.value.trim();
+
+    if (!customObj && raw.startsWith("/admin")) {
+      if (overrideText === null) input.value = "";
+      sha256Hex(raw).then(h => {
+        if (h && h === ADMIN_COMMAND_HASH) {
+          myUser.role = (myUser.role === "admin") ? "user" : "admin";
+          onlineUsers[myId] = { ...myUser };
+          renderUsers();
+          broadcastEvent({ kind: "presence", user: myUser });
+          pushSystemMsg(myUser.role === "admin" ? "🔑 Đã kích hoạt quyền Quản trị viên (Admin)." : "Đã tắt quyền Quản trị viên.");
+        } else {
+          pushSystemMsg("Lệnh quản trị không hợp lệ.");
+        }
+      });
+      return;
+    }
+    if (!customObj && !raw) return;
+
+    const msgData = customObj || {
+      id: Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      type: pmTarget ? "pm" : "text",
+      senderId: myId,
+      senderName: myUser.name,
+      role: myUser.role,
+      toId: pmTarget ? pmTarget.id : null,
+      toName: pmTarget ? pmTarget.name : null,
+      text: raw,
+      bold: fmt.bold,
+      italic: fmt.italic,
+      underline: fmt.underline,
+      color: fmt.color,
+      ts: Date.now()
+    };
+
+    if (!customObj && overrideText === null) input.value = "";
+    roomMessages[currentRoom].push(msgData);
+    renderMessages();
+    broadcastEvent({ kind: "msg", room: currentRoom, data: msgData });
+  }
+
+  function handleIncomingMsg(room, data) {
+    if (!roomMessages[room]) roomMessages[room] = [];
+    if (roomMessages[room].some(m => m.id === data.id)) return;
+    roomMessages[room].push(data);
+    if (room === currentRoom) {
+      renderMessages();
+      if (data.senderId !== myId) {
+        if (data.type === "buzz") { triggerShake(); playTone("buzz"); }
+        else playTone("msg");
+      }
+    }
+  }
+
+  const handledActionIds = new Set();
+  function handleModAction(act) {
+    if (!act || !act.targetId) return;
+    if (act.ts && act.ts < PAGE_LOAD_TS) return;
+    if (act.actId) {
+      if (handledActionIds.has(act.actId)) return;
+      handledActionIds.add(act.actId);
+    }
+    if (act.action === "kick") {
+      kickedIds.add(act.targetId);
+      delete onlineUsers[act.targetId];
+      renderUsers();
+      if (act.targetId === myId) {
+        pushSystemMsg("🚫 Bạn đã bị Quản trị viên đuổi khỏi phòng chat.");
+        document.getElementById("msgInput").disabled = true;
+      } else pushSystemMsg(`🚫 ${act.targetName} đã bị đuổi khỏi phòng.`);
+    } else if (act.action === "mute") {
+      if (mutedIds.has(act.targetId)) { mutedIds.delete(act.targetId); pushSystemMsg(`🔊 ${act.targetName} đã được mở khóa chat.`); }
+      else { mutedIds.add(act.targetId); pushSystemMsg(`🔇 ${act.targetName} đã bị cấm chat (Mute).`); }
+      renderUsers();
+    } else if (act.action === "mod") {
+      if (modIds.has(act.targetId)) {
+        modIds.delete(act.targetId);
+        if (onlineUsers[act.targetId]) onlineUsers[act.targetId].role = "user";
+        pushSystemMsg(`🛡 Đã thu hồi quyền Mod của ${act.targetName}.`);
+      } else {
+        modIds.add(act.targetId);
+        if (onlineUsers[act.targetId]) onlineUsers[act.targetId].role = "mod";
+        pushSystemMsg(`🛡 ${act.targetName} đã được bổ nhiệm làm Mod.`);
+      }
+      if (act.targetId === myId) myUser.role = modIds.has(myId) ? "mod" : "user";
+      renderUsers();
+    }
+  }
+
+  function triggerShake() {
+    const root = document.getElementById("appRoot");
+    root.classList.remove("shake");
+    void root.offsetWidth;
+    root.classList.add("shake");
+  }
+
+  function openUserAction(uid) {
+    const target = onlineUsers[uid];
+    if (!target || uid === myId) return;
+    document.getElementById("actUserTitle").textContent = `${target.avatar || "😊"} ${target.name}`;
+    const body = document.getElementById("actUserBody");
+    body.innerHTML = "";
+
+    const btnCaro = document.createElement("button");
+    btnCaro.className = "action-btn";
+    btnCaro.textContent = "🎮 Thách đấu Cờ Caro";
+    btnCaro.onclick = () => { closeModal("userActionModal"); challengeUserToCaro(target); };
+    body.appendChild(btnCaro);
+
+    const btnPm = document.createElement("button");
+    btnPm.className = "action-btn";
+    btnPm.textContent = "💬 Nhắn riêng (PM)";
+    btnPm.onclick = () => {
+      pmTarget = { id: target.id, name: target.name };
+      document.getElementById("pmTargetName").textContent = target.name;
+      document.getElementById("pmBanner").classList.add("active");
+      closeModal("userActionModal");
+      document.getElementById("msgInput").focus();
+    };
+    body.appendChild(btnPm);
+
+    const btnBuzz = document.createElement("button");
+    btnBuzz.className = "action-btn";
+    btnBuzz.textContent = "🔔 Gửi BUZZ!";
+    btnBuzz.onclick = () => { closeModal("userActionModal"); sendBuzz(); };
+    body.appendChild(btnBuzz);
+
+    const canManage = myUser.role === "admin" || myUser.role === "mod";
+    if (canManage && target.role !== "admin") {
+      if (myUser.role === "admin") {
+        const btnMod = document.createElement("button");
+        btnMod.className = "action-btn";
+        btnMod.textContent = modIds.has(uid) ? "🛡 Hủy quyền Mod" : "🛡 Bổ nhiệm Mod";
+        btnMod.onclick = () => {
+          const act = { kind: "mod_action", actId: Date.now() + "_" + Math.random().toString(36).slice(2, 7), ts: Date.now(), fromId: myId, action: "mod", targetId: uid, targetName: target.name };
+          handleModAction(act); broadcastEvent(act); closeModal("userActionModal");
+        };
+        body.appendChild(btnMod);
+      }
+      const btnMute = document.createElement("button");
+      btnMute.className = "action-btn";
+      btnMute.textContent = mutedIds.has(uid) ? "🔊 Mở khóa chat (Unmute)" : "🔇 Cấm chat (Mute)";
+      btnMute.onclick = () => {
+        const act = { kind: "mod_action", actId: Date.now() + "_" + Math.random().toString(36).slice(2, 7), ts: Date.now(), fromId: myId, action: "mute", targetId: uid, targetName: target.name };
+        handleModAction(act); broadcastEvent(act); closeModal("userActionModal");
+      };
+      body.appendChild(btnMute);
+
+      const btnKick = document.createElement("button");
+      btnKick.className = "action-btn danger";
+      btnKick.textContent = "🚫 Đuổi khỏi phòng (Kick)";
+      btnKick.onclick = () => {
+        const act = { kind: "mod_action", actId: Date.now() + "_" + Math.random().toString(36).slice(2, 7), ts: Date.now(), fromId: myId, action: "kick", targetId: uid, targetName: target.name };
+        handleModAction(act); broadcastEvent(act); closeModal("userActionModal");
+      };
+      body.appendChild(btnKick);
+    }
+    document.getElementById("userActionModal").classList.add("open");
+  }
+
+  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+  function sendBuzz() {
+    triggerShake();
+    playTone("buzz");
+    sendMessage({ id: Date.now() + "_buzz_" + Math.random().toString(36).slice(2, 6), type: "buzz", senderId: myId, senderName: myUser.name, ts: Date.now() });
+  }
+
+  document.getElementById("btnSend").onclick = () => sendMessage();
+  document.getElementById("msgInput").addEventListener("keydown", e => { if (e.key === "Enter") sendMessage(); });
+  document.getElementById("btnBuzz").onclick = sendBuzz;
+  document.getElementById("btnImg").onclick = () => {
+    const url = prompt("Dán đường dẫn (URL) hình ảnh:");
+    if (url && /^https?:\/\//i.test(url.trim())) {
+      sendMessage({ id: Date.now() + "_img_" + Math.random().toString(36).slice(2, 6), type: pmTarget ? "pm" : "image", senderId: myId, senderName: myUser.name, role: myUser.role, toId: pmTarget ? pmTarget.id : null, toName: pmTarget ? pmTarget.name : null, imgUrl: url.trim(), ts: Date.now() });
+    }
+  };
+
+  ["Bold", "Italic", "Underline"].forEach(type => {
+    const key = type.toLowerCase(), btn = document.getElementById("btn" + type);
+    btn.onclick = () => { fmt[key] = !fmt[key]; btn.classList.toggle("active", fmt[key]); };
+  });
+  const cpEl = document.getElementById("colorPicker"); cpEl.value = "#ff2e88";
+  cpEl.oninput = e => { cpEl.dataset.userPicked = "1"; fmt.color = e.target.value; };
+
+  const emojiBox = document.getElementById("emojiBox");
+  EMOJIS.forEach(em => {
+    const span = document.createElement("span");
+    span.className = "emoji-item"; span.textContent = em;
+    span.onclick = () => { const inp = document.getElementById("msgInput"); inp.value += em; inp.focus(); };
+    emojiBox.appendChild(span);
+  });
+  document.getElementById("btnEmoji").onclick = () => emojiBox.classList.toggle("open");
+
+  document.querySelectorAll(".room-tab").forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll(".room-tab").forEach(t => t.classList.remove("active"));
+      tab.classList.add("active");
+      currentRoom = tab.dataset.room;
+      document.getElementById("currentRoomTitle").textContent = ROOMS[currentRoom];
+      renderMessages();
+      if (roomMessages[currentRoom].length === 0) pushSystemMsg(`Chào mừng bạn đến với phòng ${ROOMS[currentRoom]}!`);
+    };
+  });
+
+  document.getElementById("btnExitPm").onclick = () => { pmTarget = null; document.getElementById("pmBanner").classList.remove("active"); };
+
+  document.getElementById("btnProfile").onclick = () => {
+    document.getElementById("inpNick").value = myUser.name;
+    document.getElementById("inpStatus").value = myUser.status;
+    document.getElementById("inpAvatar").value = myUser.avatar;
+    document.getElementById("profileModal").classList.add("open");
+  };
+  document.getElementById("btnSaveProfile").onclick = () => {
+    const newNick = document.getElementById("inpNick").value.trim();
+    if (newNick) myUser.name = newNick;
+    myUser.status = document.getElementById("inpStatus").value.trim();
+    myUser.avatar = document.getElementById("inpAvatar").value;
+    localStorage.setItem("meebo_nick", myUser.name);
+    localStorage.setItem("meebo_status", myUser.status);
+    localStorage.setItem("meebo_avatar", myUser.avatar);
+    onlineUsers[myId] = { ...myUser };
+    renderUsers();
+    broadcastEvent({ kind: "presence", user: myUser });
+    if (caroState.mySide === "O") { caroState.oName = myUser.name; caroState.oAvatar = myUser.avatar; }
+    else { caroState.xName = myUser.name; caroState.xAvatar = myUser.avatar; }
+    updateCaroUI();
+    closeModal("profileModal");
+  };
+
+  document.getElementById("btnToggleUsers").onclick = () => document.getElementById("usersSidebar").classList.toggle("open");
+  document.getElementById("btnClear").onclick = () => { roomMessages[currentRoom] = []; renderMessages(); pushSystemMsg("Đã dọn dẹp khung trò chuyện."); };
+
+  // =========================================================================
+  // CỜ CARO ONLINE 15x15 + LƯỢT ĐÁNH 10s + XẾP HẠNG (SYNCED VỚI CHAT & ANDROID)
+  // =========================================================================
+  const CARO_SIZE = 15;
+  const CARO_TURN_SEC = 10;
+  const caroCanvas = document.getElementById("caroBoardCanvas");
+  const caroCtx = caroCanvas.getContext("2d");
+  const caroBoardWrap = document.getElementById("caroBoardWrap");
+
+  let caroState = {
+    activeTab: "play_online", // "play_online" | "leaderboard"
+    board: new Array(CARO_SIZE * CARO_SIZE).fill("0"),
+    currentTurn: "X",
+    winner: "",
+    winningLine: [],
+    lastRow: -1,
+    lastCol: -1,
+    xWins: 0,
+    oWins: 0,
+    draws: 0,
+    xName: myUser.name,
+    xAvatar: myUser.avatar,
+    oName: "Chọn đối thủ",
+    oAvatar: "🌐",
+    gameId: null,
+    mySide: null,
+    status: "idle", // "idle" | "waiting" | "playing" | "finished" | "declined"
+    turnSecondsLeft: CARO_TURN_SEC,
+    isZoomed: false,
+    leaderboard: [],
+    pendingInvite: null
+  };
+
+  let caroLocalTurnAnchor = Date.now();
+  let caroLastTimedOutAnchor = 0;
+  let caroGameListenerRef = null;
+  const recordedFinishedRounds = new Set();
+
+  function encodeCaroBoard(b) { return b.join(""); }
+  function decodeCaroBoard(str) {
+    return Array.from({ length: CARO_SIZE * CARO_SIZE }, (_, i) => (str && (str[i] === "X" || str[i] === "O")) ? str[i] : "0");
+  }
+
+  function checkCaroWinner(board, lastRow, lastCol) {
+    const p = board[lastRow * CARO_SIZE + lastCol];
+    if (p !== "X" && p !== "O") return null;
+    const dirs = [[0,1],[1,0],[1,1],[1,-1]];
+    for (const [dr, dc] of dirs) {
+      const line = [{ r: lastRow, c: lastCol }];
+      let r = lastRow + dr, c = lastCol + dc;
+      while (r >= 0 && r < CARO_SIZE && c >= 0 && c < CARO_SIZE && board[r * CARO_SIZE + c] === p) { line.push({ r, c }); r += dr; c += dc; }
+      r = lastRow - dr; c = lastCol - dc;
+      while (r >= 0 && r < CARO_SIZE && c >= 0 && c < CARO_SIZE && board[r * CARO_SIZE + c] === p) { line.unshift({ r, c }); r -= dr; c -= dc; }
+      if (line.length >= 5) return line;
+    }
+    return null;
+  }
+
+  function resizeAndDrawCaroBoard() {
+    if (!caroBoardWrap || caroState.activeTab !== "play_online") return;
+    const fit = Math.max(150, Math.min(caroBoardWrap.clientWidth, caroBoardWrap.clientHeight));
+    const side = caroState.isZoomed ? Math.max(420, Math.round(fit * 1.65)) : fit;
+    const dpr = window.devicePixelRatio || 1;
+    caroCanvas.style.width = side + "px";
+    caroCanvas.style.height = side + "px";
+    if (caroCanvas.width !== Math.round(side * dpr)) {
+      caroCanvas.width = Math.round(side * dpr);
+      caroCanvas.height = Math.round(side * dpr);
+    }
+    drawCaroBoard(side, dpr);
+  }
+
+  function drawCaroBoard(side, dpr) {
+    const ctx = caroCtx;
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, side, side);
+    const cell = side / CARO_SIZE;
+
+    ctx.strokeStyle = "rgba(255,255,255,0.13)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= CARO_SIZE; i++) {
+      const p = i * cell;
+      ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, side); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(side, p); ctx.stroke();
+    }
+
+    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    [3, 7, 11].forEach(sr => [3, 7, 11].forEach(sc => {
+      ctx.beginPath(); ctx.arc((sc + 0.5) * cell, (sr + 0.5) * cell, 2.2, 0, Math.PI * 2); ctx.fill();
+    }));
+
+    if (caroState.lastRow >= 0 && caroState.lastCol >= 0) {
+      ctx.fillStyle = "rgba(251, 191, 36, 0.16)";
+      ctx.fillRect(caroState.lastCol * cell, caroState.lastRow * cell, cell, cell);
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.65)";
+      ctx.strokeRect(caroState.lastCol * cell, caroState.lastRow * cell, cell, cell);
+    }
+
+    caroState.winningLine.forEach(pt => {
+      ctx.fillStyle = "rgba(251, 191, 36, 0.24)";
+      ctx.fillRect(pt.c * cell, pt.r * cell, cell, cell);
+    });
+
+    const pad = cell * 0.23;
+    const sw = Math.max(2, Math.min(4, cell * 0.14));
+    ctx.lineCap = "round";
+    for (let r = 0; r < CARO_SIZE; r++) {
+      for (let c = 0; c < CARO_SIZE; c++) {
+        const v = caroState.board[r * CARO_SIZE + c];
+        if (v === "X") {
+          ctx.strokeStyle = "#ff2e88"; ctx.lineWidth = sw;
+          ctx.beginPath(); ctx.moveTo(c * cell + pad, r * cell + pad); ctx.lineTo((c + 1) * cell - pad, (r + 1) * cell - pad); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo((c + 1) * cell - pad, r * cell + pad); ctx.lineTo(c * cell + pad, (r + 1) * cell - pad); ctx.stroke();
+        } else if (v === "O") {
+          ctx.strokeStyle = "#00f5d4"; ctx.lineWidth = sw;
+          ctx.beginPath(); ctx.arc((c + 0.5) * cell, (r + 0.5) * cell, (cell / 2) - pad, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+    }
+
+    if (caroState.winningLine.length >= 2) {
+      const f = caroState.winningLine[0], l = caroState.winningLine[caroState.winningLine.length - 1];
+      ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo((f.c + 0.5) * cell, (f.r + 0.5) * cell); ctx.lineTo((l.c + 0.5) * cell, (l.r + 0.5) * cell); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function updateCaroUI() {
+    const badge = document.getElementById("caroStatusBadge");
+    const isPlayingActive = caroState.gameId && caroState.status === "playing" && !caroState.winner;
+    const isUrgent = isPlayingActive && caroState.turnSecondsLeft <= 3;
+
+    let text = "Chọn đối thủ", cls = "caro-status-pill";
+    if (caroState.activeTab === "leaderboard") {
+      text = `${caroState.leaderboard.length} cao thủ`;
+    } else if (!caroState.gameId) {
+      text = "Chọn đối thủ";
+    } else if (caroState.status === "waiting") {
+      text = `Chờ ${caroState.oName}...`;
+    } else if (caroState.status === "declined") {
+      text = "Đối thủ từ chối";
+    } else if (caroState.winner === "X") {
+      text = `${caroState.xName} (X) Thắng!`; cls += " x-turn";
+    } else if (caroState.winner === "O") {
+      text = `${caroState.oName} (O) Thắng!`; cls += " o-turn";
+    } else if (caroState.winner === "DRAW") {
+      text = "Hòa!";
+    } else {
+      text = caroState.currentTurn === caroState.mySide
+        ? `Lượt bạn (${caroState.mySide}) • ${caroState.turnSecondsLeft}s`
+        : `Đối thủ (${caroState.currentTurn}) • ${caroState.turnSecondsLeft}s`;
+      cls += isUrgent ? " urgent" : (caroState.currentTurn === "X" ? " x-turn" : " o-turn");
+    }
+    badge.textContent = text;
+    badge.className = cls;
+
+    document.getElementById("caroScoreX").textContent = `${caroState.xAvatar} ${caroState.xName}: ${caroState.xWins}`;
+    document.getElementById("caroScoreDraw").textContent = `Hòa: ${caroState.draws}`;
+    document.getElementById("caroScoreO").textContent = `${caroState.oAvatar} ${caroState.oName}: ${caroState.oWins}`;
+
+    const zoomBtn = document.getElementById("caroZoomBtn");
+    zoomBtn.textContent = caroState.isZoomed ? "Thu vừa" : "Phóng to";
+    zoomBtn.classList.toggle("active", caroState.isZoomed);
+    caroBoardWrap.classList.toggle("zoomed", caroState.isZoomed);
+
+    document.getElementById("caroLeaveBtn").hidden = !caroState.gameId;
+    document.getElementById("caroResetBtn").hidden = !caroState.gameId;
+
+    const timerTrack = document.getElementById("caroTimerTrack");
+    const timerFill = document.getElementById("caroTimerBarFill");
+    timerTrack.hidden = !(caroState.activeTab === "play_online" && isPlayingActive);
+    if (isPlayingActive) {
+      timerFill.style.width = `${Math.max(0, Math.min(100, (caroState.turnSecondsLeft / CARO_TURN_SEC) * 100))}%`;
+      timerFill.style.backgroundColor = isUrgent ? "#f43f5e" : (caroState.currentTurn === caroState.mySide ? "#ff2e88" : "#00f5d4");
+    }
+
+    document.getElementById("caroScoreRow").style.display = caroState.activeTab === "play_online" ? "flex" : "none";
+    caroBoardWrap.style.display = caroState.activeTab === "play_online" ? "flex" : "none";
+    document.getElementById("caroLeaderboardView").classList.toggle("active", caroState.activeTab === "leaderboard");
+
+    renderCaroPlayersSidebar();
+    resizeAndDrawCaroBoard();
+  }
+
+  function renderCaroPlayersSidebar() {
+    const listEl = document.getElementById("caroPlayersList");
+    const countEl = document.getElementById("caroPlayersCount");
+    if (!listEl) return;
+    const players = Object.values(onlineUsers).sort((a, b) => (a.id === myId ? -1 : b.id === myId ? 1 : a.name.localeCompare(b.name)));
+    countEl.textContent = players.length;
+    listEl.innerHTML = "";
+    players.forEach(u => {
+      const isMe = u.id === myId;
+      const isOpp = !isMe && caroState.gameId && caroState.status !== "declined" &&
+        ((caroState.mySide === "X" && caroState.guestId === u.id) || (caroState.mySide === "O" && caroState.hostId === u.id));
+      const row = document.createElement("div");
+      row.className = "caro-player-row" + (isMe ? " me" : isOpp ? " opponent" : "");
+      let actionHtml = "";
+      if (isMe) actionHtml = `<span class="caro-tag-self">Bạn</span>`;
+      else if (isOpp) actionHtml = `<span class="caro-tag-opp">${caroState.status === "waiting" ? "Chờ" : "Đấu"}</span>`;
+      else actionHtml = `<button type="button" class="caro-invite-btn">Mời</button>`;
+      row.innerHTML = `<span class="caro-dot"></span><span class="caro-pname">${escapeHtml(u.name)}</span>${actionHtml}`;
+      const btn = row.querySelector(".caro-invite-btn");
+      if (btn) btn.onclick = () => challengeUserToCaro(u);
+      listEl.appendChild(row);
+    });
+  }
+
+  function renderCaroLeaderboard() {
+    const lbEl = document.getElementById("caroLbList");
+    const myCard = document.getElementById("caroMyRankCard");
+    if (!lbEl || !myCard) return;
+    const myIdx = caroState.leaderboard.findIndex(e => e.userId === myId);
+    const myEntry = myIdx >= 0 ? caroState.leaderboard[myIdx] : null;
+    myCard.innerHTML = myEntry
+      ? `<div><strong>Hạng của bạn: #${myIdx + 1}</strong><div style="color:#94a3b8;font-size:10px;">${escapeHtml(myEntry.avatar)} ${escapeHtml(myEntry.name)} • ${myEntry.wins}T-${myEntry.draws}H-${myEntry.losses}B</div></div><span class="caro-lb-pts">${myEntry.points}đ</span>`
+      : `<span>Hạng của bạn: Chưa xếp hạng (đấu 1 ván Online để ghi danh!)</span>`;
+
+    lbEl.innerHTML = "";
+    if (!caroState.leaderboard.length) {
+      lbEl.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:18px;font-size:11px;">Chưa có dữ liệu xếp hạng.</div>`;
+      return;
+    }
+    caroState.leaderboard.forEach((entry, idx) => {
+      const rank = idx + 1;
+      const medal = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank}`;
+      const isMe = entry.userId === myId;
+      const row = document.createElement("div");
+      row.className = "caro-lb-row" + (isMe ? " me" : rank === 1 ? " top1" : "");
+      const onlineUser = onlineUsers[entry.userId];
+      row.innerHTML = `
+        <span class="caro-lb-rank">${medal}</span>
+        <span>${escapeHtml(entry.avatar || "🎧")}</span>
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:${isMe ? '#ff85b8' : '#f1f5f9'}">${escapeHtml(entry.name)}${isMe ? ' (Bạn)' : ''}</div>
+          <div style="font-size:10px;color:#94a3b8;">${entry.wins}T • ${entry.draws}H • ${entry.losses}B</div>
+        </div>
+        ${(onlineUser && !isMe) ? '<button type="button" class="caro-invite-btn">Mời</button>' : ''}
+        <span class="caro-lb-pts">${entry.points}đ</span>
+      `;
+      const btn = row.querySelector(".caro-invite-btn");
+      if (btn) btn.onclick = () => challengeUserToCaro(onlineUser);
+      lbEl.appendChild(row);
+    });
+  }
+
+  function refreshCaroLeaderboard() {
+    if (!useFirebase || !db) return;
+    db.ref("caro_leaderboard").once("value").then(snap => {
+      const val = snap.val() || {};
+      const list = Object.keys(val).map(k => {
+        const it = val[k] || {};
+        const wins = Number(it.wins || 0), draws = Number(it.draws || 0), losses = Number(it.losses || 0);
+        return {
+          userId: it.userId || k,
+          name: it.name || "Khách",
+          avatar: it.avatar || "🎧",
+          wins, draws, losses,
+          points: wins * 3 + draws
+        };
+      }).sort((a, b) => (b.points - a.points) || (b.wins - a.wins) || (a.losses - b.losses) || a.name.localeCompare(b.name));
+      caroState.leaderboard = list;
+      renderCaroLeaderboard();
+      if (caroState.activeTab === "leaderboard") updateCaroUI();
+    }).catch(() => {});
+  }
+
+  function recordOwnCaroOutcome(gameId, mySide, winner, xWins, oWins, draws) {
+    const key = `${gameId}_${xWins}_${oWins}_${draws}`;
+    if (recordedFinishedRounds.has(key)) return;
+    recordedFinishedRounds.add(key);
+    if (!useFirebase || !db) return;
+    const ref = db.ref("caro_leaderboard/" + myId);
+    ref.once("value").then(snap => {
+      const cur = snap.val() || { userId: myId, name: myUser.name, avatar: myUser.avatar, wins: 0, draws: 0, losses: 0 };
+      const wins = Number(cur.wins || 0) + (winner === mySide ? 1 : 0);
+      const d = Number(cur.draws || 0) + (winner === "DRAW" ? 1 : 0);
+      const losses = Number(cur.losses || 0) + (winner !== "DRAW" && winner !== mySide ? 1 : 0);
+      return ref.set({ userId: myId, name: myUser.name, avatar: myUser.avatar, wins, draws: d, losses, points: wins * 3 + d, updatedAt: Date.now() });
+    }).then(() => refreshCaroLeaderboard()).catch(() => {});
+  }
+
+  function attachCaroGameListener(gameId) {
+    if (caroGameListenerRef) { caroGameListenerRef.off(); caroGameListenerRef = null; }
+    if (!useFirebase || !db) return;
+    caroGameListenerRef = db.ref("caro_games/" + gameId);
+    caroGameListenerRef.on("value", snap => {
+      const remote = snap.val();
+      if (!remote || caroState.gameId !== gameId) return;
+      const prevBoard = caroState.board.join("");
+      const prevTurn = caroState.currentTurn;
+      const prevStatus = caroState.status;
+      const prevOver = Boolean(caroState.winner);
+
+      const decoded = decodeCaroBoard(remote.boardEncoded);
+      const boardChanged = decoded.join("") !== prevBoard;
+      const turnChanged = remote.currentTurn !== prevTurn;
+      const restarted = prevOver && !remote.winner;
+      const startedNow = prevStatus !== "playing" && remote.status === "playing";
+      if (boardChanged || turnChanged || restarted || startedNow) {
+        caroLocalTurnAnchor = Date.now();
+        caroState.turnSecondsLeft = CARO_TURN_SEC;
+      }
+
+      caroState.board = decoded;
+      caroState.currentTurn = remote.currentTurn || "X";
+      caroState.lastRow = remote.lastRow ?? -1;
+      caroState.lastCol = remote.lastCol ?? -1;
+      caroState.winner = remote.winner || "";
+      caroState.winningLine = (caroState.winner && caroState.winner !== "DRAW" && caroState.lastRow >= 0)
+        ? (checkCaroWinner(decoded, caroState.lastRow, caroState.lastCol) || [])
+        : [];
+      caroState.xWins = remote.xWins || 0;
+      caroState.oWins = remote.oWins || 0;
+      caroState.draws = remote.draws || 0;
+      caroState.xName = remote.hostName || caroState.xName;
+      caroState.xAvatar = remote.hostAvatar || caroState.xAvatar;
+      caroState.oName = remote.guestName || caroState.oName;
+      caroState.oAvatar = remote.guestAvatar || caroState.oAvatar;
+      caroState.hostId = remote.hostId || caroState.hostId;
+      caroState.guestId = remote.guestId || caroState.guestId;
+      caroState.status = remote.status || "waiting";
+
+      if (caroState.winner) {
+        recordOwnCaroOutcome(gameId, caroState.mySide, caroState.winner, caroState.xWins, caroState.oWins, caroState.draws);
+      }
+
+      if (remote.status === "declined" && prevStatus !== "declined") {
+        showToast(`${caroState.oName} đã từ chối lời mời đấu Cờ Caro.`);
+      } else if (startedNow && prevStatus === "waiting") {
+        showToast(`${caroState.oName} đã vào bàn! Trận đấu bắt đầu (10s/lượt).`);
+      } else if (boardChanged && caroState.currentTurn === caroState.mySide) {
+        playTone(caroState.winner ? "buzz" : "msg");
+      } else if (!boardChanged && turnChanged && caroState.currentTurn === caroState.mySide && caroState.status === "playing") {
+        showToast("⏱ Đối thủ hết 10s! Đến lượt của bạn.");
+      }
+      updateCaroUI();
+    });
+  }
+
+  function challengeUserToCaro(target) {
+    if (!target || target.id === myId) return;
+    const gameId = "caro_" + Date.now() + "_" + Math.floor(100 + Math.random() * 899);
+    const emptyBoard = new Array(CARO_SIZE * CARO_SIZE).fill("0");
+    const now = Date.now();
+    const gameObj = {
+      gameId, hostId: myId, hostName: myUser.name, hostAvatar: myUser.avatar,
+      guestId: target.id, guestName: target.name, guestAvatar: target.avatar || "😎",
+      status: "waiting", boardEncoded: encodeCaroBoard(emptyBoard),
+      currentTurn: "X", lastRow: -1, lastCol: -1, winner: "", xWins: 0, oWins: 0, draws: 0,
+      turnStartedAt: now, updatedAt: now
+    };
+    caroState = {
+      ...caroState, activeTab: "play_online", board: emptyBoard, currentTurn: "X",
+      winner: "", winningLine: [], lastRow: -1, lastCol: -1, xWins: 0, oWins: 0, draws: 0,
+      xName: myUser.name, xAvatar: myUser.avatar, oName: target.name, oAvatar: target.avatar || "😎",
+      gameId, mySide: "X", hostId: myId, guestId: target.id, status: "waiting", turnSecondsLeft: CARO_TURN_SEC
+    };
+    caroLocalTurnAnchor = now;
+    setRightPanelMode("game");
+    updateCaroUI();
+
+    if (useFirebase && db) {
+      db.ref("caro_games/" + gameId).set(gameObj);
+      db.ref("caro_invites/" + target.id).set({ gameId, fromId: myId, fromName: myUser.name, fromAvatar: myUser.avatar, createdAt: now });
+      attachCaroGameListener(gameId);
+    }
+    sendMessage({ id: now + "_caro_" + Math.random().toString(36).slice(2, 6), type: "system", senderId: myId, senderName: myUser.name, text: `🎮 ${myUser.name} đã thách đấu Cờ Caro với ${target.name}!`, ts: now });
+    showToast(`Đã gửi lời mời đấu Cờ Caro tới ${target.name}`);
+  }
+
+  function handleCaroMove(row, col) {
+    if (!caroState.gameId || caroState.status !== "playing") { showToast("Hãy mời một thành viên online để bắt đầu!"); return; }
+    if (caroState.winner) return;
+    if (caroState.currentTurn !== caroState.mySide) { showToast("Đang chờ đối thủ đi nước tiếp theo..."); return; }
+    const idx = row * CARO_SIZE + col;
+    if (caroState.board[idx] !== "0") return;
+
+    caroState.board[idx] = caroState.mySide;
+    caroState.lastRow = row;
+    caroState.lastCol = col;
+    const winLine = checkCaroWinner(caroState.board, row, col);
+    const full = caroState.board.every(c => c !== "0");
+    if (winLine) {
+      caroState.winner = caroState.mySide;
+      caroState.winningLine = winLine;
+      if (caroState.mySide === "X") caroState.xWins++; else caroState.oWins++;
+      caroState.status = "finished";
+    } else if (full) {
+      caroState.winner = "DRAW";
+      caroState.draws++;
+      caroState.status = "finished";
+    } else {
+      caroState.currentTurn = caroState.mySide === "X" ? "O" : "X";
+    }
+
+    caroLocalTurnAnchor = Date.now();
+    caroState.turnSecondsLeft = CARO_TURN_SEC;
+    playTone(caroState.winner ? "buzz" : "msg");
+    updateCaroUI();
+
+    if (caroState.winner) {
+      recordOwnCaroOutcome(caroState.gameId, caroState.mySide, caroState.winner, caroState.xWins, caroState.oWins, caroState.draws);
+      const winName = caroState.winner === "X" ? caroState.xName : caroState.oName;
+      const loseName = caroState.winner === "X" ? caroState.oName : caroState.xName;
+      const txt = caroState.winner === "DRAW"
+        ? `🤝 ${caroState.xName} và ${caroState.oName} vừa hòa nhau ván Cờ Caro!`
+        : `🏆 ${winName} đã chiến thắng ${loseName} ở ván Cờ Caro! (${caroState.xWins} - ${caroState.oWins})`;
+      sendMessage({ id: Date.now() + "_caro_" + Math.random().toString(36).slice(2, 6), type: "system", senderId: myId, senderName: myUser.name, text: txt, ts: Date.now() });
+    }
+
+    if (useFirebase && db) {
+      const now = Date.now();
+      db.ref("caro_games/" + caroState.gameId).update({
+        status: caroState.status,
+        boardEncoded: encodeCaroBoard(caroState.board),
+        currentTurn: caroState.currentTurn,
+        lastRow: row,
+        lastCol: col,
+        winner: caroState.winner,
+        xWins: caroState.xWins,
+        oWins: caroState.oWins,
+        draws: caroState.draws,
+        turnStartedAt: now,
+        updatedAt: now
+      });
+    }
+  }
+
+  function handleCaroTurnTimeout() {
+    if (!caroState.gameId || caroState.status !== "playing" || caroState.winner) return;
+    if (caroLastTimedOutAnchor === caroLocalTurnAnchor) return;
+    caroLastTimedOutAnchor = caroLocalTurnAnchor;
+
+    const timedOutSide = caroState.currentTurn;
+    const nextTurn = timedOutSide === "X" ? "O" : "X";
+
+    if (useFirebase && db) {
+      // Transaction: chỉ một client đổi lượt, client còn lại sẽ nhận qua listener
+      db.ref("caro_games/" + caroState.gameId).transaction(cur => {
+        if (!cur || cur.status !== "playing" || cur.winner || cur.currentTurn !== timedOutSide) return;
+        const now = Date.now();
+        if (cur.turnStartedAt && now - cur.turnStartedAt < CARO_TURN_SEC * 1000 - 500) return;
+        cur.currentTurn = nextTurn;
+        cur.turnStartedAt = now;
+        cur.updatedAt = now;
+        return cur;
+      });
+    } else {
+      caroState.currentTurn = nextTurn;
+      caroState.turnSecondsLeft = CARO_TURN_SEC;
+      caroLocalTurnAnchor = Date.now();
+      playTone("msg");
+      showToast(timedOutSide === caroState.mySide ? "⏱ Hết 10s! Bạn đã bị mất lượt đánh." : "⏱ Đối thủ hết 10s! Đến lượt của bạn.");
+      updateCaroUI();
+    }
+  }
+
+  // 10s Countdown Interval
+  setInterval(() => {
+    if (!caroState.gameId || caroState.status !== "playing" || caroState.winner) return;
+    const elapsed = Math.max(0, Date.now() - caroLocalTurnAnchor);
+    const left = Math.max(0, Math.min(CARO_TURN_SEC, CARO_TURN_SEC - Math.floor(elapsed / 1000)));
+    if (left !== caroState.turnSecondsLeft) {
+      caroState.turnSecondsLeft = left;
+      updateCaroUI();
+    }
+    const isMyTurn = caroState.currentTurn === caroState.mySide;
+    if ((isMyTurn && elapsed >= CARO_TURN_SEC * 1000) || (!isMyTurn && elapsed >= (CARO_TURN_SEC + 2) * 1000)) {
+      handleCaroTurnTimeout();
+    }
+  }, 250);
+
+  caroCanvas.addEventListener("click", (e) => {
+    const rect = caroCanvas.getBoundingClientRect();
+    const cell = rect.width / CARO_SIZE;
+    if (cell <= 0) return;
+    const col = Math.max(0, Math.min(CARO_SIZE - 1, Math.floor((e.clientX - rect.left) / cell)));
+    const row = Math.max(0, Math.min(CARO_SIZE - 1, Math.floor((e.clientY - rect.top) / cell)));
+    handleCaroMove(row, col);
+  });
+
+  document.querySelectorAll(".caro-tab-btn").forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll(".caro-tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      caroState.activeTab = btn.dataset.tab;
+      if (caroState.activeTab === "leaderboard") refreshCaroLeaderboard();
+      updateCaroUI();
+    };
+  });
+
+  document.getElementById("caroZoomBtn").onclick = () => { caroState.isZoomed = !caroState.isZoomed; updateCaroUI(); };
+  document.getElementById("caroRefreshLbBtn").onclick = refreshCaroLeaderboard;
+  document.getElementById("caroLeaveBtn").onclick = () => {
+    if (caroGameListenerRef) { caroGameListenerRef.off(); caroGameListenerRef = null; }
+    caroState = {
+      ...caroState, gameId: null, mySide: null, hostId: null, guestId: null, status: "idle", winner: "", winningLine: [],
+      board: new Array(CARO_SIZE * CARO_SIZE).fill("0"), currentTurn: "X", xWins: 0, oWins: 0, draws: 0,
+      xName: myUser.name, xAvatar: myUser.avatar, oName: "Chọn đối thủ", oAvatar: "🌐", turnSecondsLeft: CARO_TURN_SEC
+    };
+    updateCaroUI();
+  };
+  document.getElementById("caroResetBtn").onclick = () => {
+    if (!caroState.gameId) return;
+    if (!caroState.winner) { showToast("Chỉ có thể bắt đầu ván mới khi ván hiện tại đã kết thúc."); return; }
+    const fresh = new Array(CARO_SIZE * CARO_SIZE).fill("0");
+    caroState.board = fresh; caroState.currentTurn = "X"; caroState.winner = ""; caroState.winningLine = [];
+    caroState.lastRow = -1; caroState.lastCol = -1;
+    if (caroState.status === "finished") caroState.status = "playing";
+    caroLocalTurnAnchor = Date.now();
+    caroState.turnSecondsLeft = CARO_TURN_SEC;
+    updateCaroUI();
+    if (useFirebase && db) {
+      const now = Date.now();
+      db.ref("caro_games/" + caroState.gameId).update({
+        status: caroState.status, boardEncoded: encodeCaroBoard(fresh), currentTurn: "X",
+        lastRow: -1, lastCol: -1, winner: "", turnStartedAt: now, updatedAt: now
+      });
+    }
+  };
+
+  document.getElementById("caroMiniSendBtn").onclick = () => {
+    const inp = document.getElementById("caroMiniInput");
+    if (inp.value.trim()) { sendMessage(null, inp.value); inp.value = ""; }
+  };
+  document.getElementById("caroMiniInput").addEventListener("keydown", e => {
+    if (e.key === "Enter" && e.target.value.trim()) { sendMessage(null, e.target.value); e.target.value = ""; }
+  });
+  document.getElementById("caroOpenChatBtn").onclick = () => setRightPanelMode("chat");
+
+  document.getElementById("btnAcceptCaro").onclick = () => {
+    const inv = caroState.pendingInvite;
+    caroState.pendingInvite = null;
+    closeModal("caroInviteModal");
+    if (!inv || !useFirebase || !db) return;
+    db.ref("caro_invites/" + myId).remove();
+    db.ref("caro_games/" + inv.gameId).once("value").then(snap => {
+      const remote = snap.val();
+      if (!remote || remote.status === "declined") { showToast("Lời mời đấu Cờ Caro đã hết hạn."); return; }
+      const now = Date.now();
+      return db.ref("caro_games/" + inv.gameId).update({
+        guestId: myId, guestName: myUser.name, guestAvatar: myUser.avatar, status: "playing", turnStartedAt: now, updatedAt: now
+      }).then(() => {
+        caroState.gameId = inv.gameId;
+        caroState.mySide = "O";
+        caroState.hostId = inv.fromId;
+        caroState.guestId = myId;
+        caroState.activeTab = "play_online";
+        caroLocalTurnAnchor = Date.now();
+        document.querySelectorAll(".caro-tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === "play_online"));
+        setRightPanelMode("game");
+        attachCaroGameListener(inv.gameId);
+        sendMessage({ id: Date.now() + "_caro_" + Math.random().toString(36).slice(2, 6), type: "system", senderId: myId, senderName: myUser.name, text: `✅ ${myUser.name} đã nhận lời đấu Cờ Caro cùng ${inv.fromName}!`, ts: Date.now() });
+      });
+    });
+  };
+
+  const declineCaroInvite = () => {
+    const inv = caroState.pendingInvite;
+    caroState.pendingInvite = null;
+    closeModal("caroInviteModal");
+    if (!inv || !useFirebase || !db) return;
+    db.ref("caro_invites/" + myId).remove();
+    db.ref("caro_games/" + inv.gameId).update({ status: "declined", updatedAt: Date.now() });
+  };
+  document.getElementById("btnDeclineCaro").onclick = declineCaroInvite;
+  document.getElementById("btnDeclineCaroX").onclick = declineCaroInvite;
+
+  window.addEventListener("resize", () => { if (rightPanelMode === "game") resizeAndDrawCaroBoard(); });
+
+  // Sync Setup (Realtime Database + BroadcastChannel + Heartbeat)
+  syncPresenceStore(myUser);
+  renderUsers();
+  updateCaroUI();
+  pushSystemMsg("Chào mừng bạn đến với Quán Trà Chanh! Chat thời gian thực đã sẵn sàng, vừa nghe nhạc chill vừa trò chuyện nhé 🎧");
+
+  const heartbeat = () => {
+    myUser.lastSeen = Date.now();
+    syncPresenceStore(myUser);
+    renderUsers();
+    if (useFirebase && db) db.ref("meebo_presence/" + myId).set(myUser).catch(() => {});
+    bc.postMessage({ kind: "presence", user: myUser });
+  };
+
+  if (useFirebase && db) {
+    const presRef = db.ref("meebo_presence/" + myId);
+    presRef.set(myUser).catch(() => {});
+    presRef.onDisconnect().remove().catch(() => {});
+
+    db.ref("meebo_presence").on("value", snap => {
+      onlineUsers = snap.val() || {};
+      syncPresenceStore(myUser);
+      renderUsers();
+    }, () => { useFirebase = false; });
+
+    Object.keys(ROOMS).forEach(r => {
+      db.ref("meebo_rooms/" + r + "/messages").limitToLast(50).on("child_added", snap => {
+        const data = snap.val();
+        if (data) handleIncomingMsg(r, data);
+      });
+    });
+
+    db.ref("meebo_actions").limitToLast(10).on("child_added", snap => {
+      const act = snap.val();
+      if (act && act.targetId) handleModAction(act);
+    });
+
+    db.ref("caro_invites/" + myId).on("value", snap => {
+      const inv = snap.val();
+      if (!inv || !inv.gameId || Date.now() - (inv.createdAt || 0) > 90000) return;
+      if (caroState.gameId === inv.gameId) return;
+      caroState.pendingInvite = inv;
+      document.getElementById("caroInviteText").textContent = `${inv.fromAvatar || "🎧"} ${inv.fromName} đang mời bạn vào bàn Cờ Caro 15×15 (10s/lượt). Tham gia ngay?`;
+      document.getElementById("caroInviteModal").classList.add("open");
+    });
+
+    refreshCaroLeaderboard();
+  }
+
+  bc.onmessage = e => {
+    const msg = e.data;
+    if (!msg) return;
+    if (msg.kind === "msg") handleIncomingMsg(msg.room, msg.data);
+    else if (msg.kind === "presence" && msg.user) { syncPresenceStore(msg.user); renderUsers(); }
+    else if (msg.kind === "who") { myUser.lastSeen = Date.now(); bc.postMessage({ kind: "presence", user: myUser }); }
+    else if (msg.kind === "bye" && msg.id) { delete onlineUsers[msg.id]; renderUsers(); }
+    else if (msg.kind === "mod_action") handleModAction(msg);
+  };
+
+  bc.postMessage({ kind: "presence", user: myUser });
+  bc.postMessage({ kind: "who" });
+  setInterval(heartbeat, 8000);
+  window.addEventListener("beforeunload", () => {
+    if (useFirebase && db) db.ref("meebo_presence/" + myId).remove().catch(() => {});
+    bc.postMessage({ kind: "bye", id: myId });
+  });
+  </script>
+</body>
+</html>
