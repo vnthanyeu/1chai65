@@ -1195,7 +1195,7 @@
 
       <!-- Góc dưới bên phải: 4 nút Chia sẻ, Facebook, TikTok, Zalo -->
       <div class="social-footer">
-        <button class="social-btn" id="shareWebBtn" title="Chia sẻ trang web">
+        <button class="social-btn" id="shareWebBtn" title="Tải ứng dụng Android (APK)">
           <svg class="icon-stroke" style="width:13px;height:13px;" viewBox="0 0 24 24">
             <circle cx="18" cy="5" r="3"></circle>
             <circle cx="6" cy="12" r="3"></circle>
@@ -1203,7 +1203,7 @@
             <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
             <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
           </svg>
-          <span>Chia sẻ</span>
+          <span>Tải APK</span>
         </button>
 
         <a class="social-btn fb" href="https://web.facebook.com/qtksnb" target="_blank" rel="noopener noreferrer" title="Trang cá nhân Facebook">
@@ -1466,23 +1466,18 @@
       });
     });
 
-    // Chia sẻ Web
-    shareWebBtn.addEventListener('click', async () => {
-      const shareData = {
-        title: '1chai65 - Chill Music Player',
-        text: 'Nghe nhạc chill cùng 1chai65!',
-        url: window.location.href
-      };
-      if (navigator.share && window.location.protocol.startsWith('http')) {
-        try { await navigator.share(shareData); } catch (e) {}
-      } else {
-        try {
-          await navigator.clipboard.writeText(window.location.href);
-          showToast('Đã sao chép liên kết trang web!');
-        } catch (e) {
-          showToast('Trang nghe nhạc 1chai65!');
-        }
-      }
+    // Nút Chia sẻ -> tải APK bản mới nhất từ GitHub Releases
+    // Mỗi release mới phải đính kèm file tên đúng là app-debug.apk.
+    const APK_URL = 'https://github.com/vnthanyeu/1chai65/releases/latest/download/app-debug.apk';
+    shareWebBtn.addEventListener('click', () => {
+      if (APK_URL.indexOf('USER/REPO') !== -1) { showToast('Chưa cấu hình APK_URL trong file HTML'); return; }
+      showToast('Đang tải bản APK mới nhất...');
+      const a = document.createElement('a');
+      a.href = APK_URL;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
     });
 
     function updateModeUI() {
@@ -1985,7 +1980,7 @@
     // ===== Phòng chat chung (realtime qua Firebase Realtime Database) =====
     // Dán URL database của bạn vào đây (lấy ở Firebase Console > Realtime Database), ví dụ:
     // https://ten-du-an-default-rtdb.asia-southeast1.firebasedatabase.app
-    const FIREBASE_DB_URL = 'https://chai65chatnew-default-rtdb.asia-southeast1.firebasedatabase.app/';
+    const FIREBASE_DB_URL = 'https://YOUR-PROJECT-default-rtdb.firebaseio.com';
     const CHAT_URL = FIREBASE_DB_URL.replace(/\/+$/, '') + '/chat';
     const CHAT_WINDOW_MS = 20 * 60 * 1000; // chỉ tải lại tin trong 20 phút gần nhất
     const chatBtn = document.getElementById('chatBtn');
@@ -2297,6 +2292,7 @@
     }
 
     function chatSend(obj) {
+      if (FIREBASE_DB_URL.indexOf('YOUR-PROJECT') !== -1) return Promise.reject(new Error('Chưa dán URL Firebase vào FIREBASE_DB_URL'));
       obj.id = myId;
       obj.u = myNick;
       if (adminToken) obj.ad = 1;
@@ -2305,7 +2301,10 @@
       const isState = obj.t === 'join' || obj.t === 'presence' || obj.t === 'leave';
       const url = isState ? `${CHAT_URL}/s_${myId}.json` : `${CHAT_URL}.json`;
       return fetch(url, { method: isState ? 'PUT' : 'POST', body: JSON.stringify(obj) })
-        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r; });
+        .then(r => {
+          if (r.ok) return r;
+          throw new Error(r.status === 401 ? 'Firebase từ chối (401): kiểm tra Rules' : r.status === 404 ? 'Sai URL database (404)' : 'Lỗi Firebase HTTP ' + r.status);
+        });
     }
 
     function setChatStatus(state) {
@@ -2495,9 +2494,12 @@
       if (now - chatLastSend < 1000) { showToast('Gửi chậm một chút nhé!'); return; }
       chatLastSend = now;
       chatInput.value = '';
-      sendOut(text.slice(0, 300)).catch(() => {
+      sendOut(text.slice(0, 300)).catch((err) => {
         setChatStatus('err');
-        showToast('Không gửi được tin nhắn, kiểm tra kết nối mạng');
+        const msg = err && err.message ? err.message : '';
+        showToast(/Failed to fetch|NetworkError|Load failed/i.test(msg) || !msg
+          ? 'Không kết nối được tới Firebase: kiểm tra mạng hoặc URL database'
+          : msg);
       });
     });
 
