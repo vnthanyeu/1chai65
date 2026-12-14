@@ -1,11 +1,10 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>1chai65 - Chill Music Player</title>
+  <meta name="claude:search" content="Trình phát nhạc chill phong cách neon với đĩa vinyl và sóng nhạc hình tròn. Nghe nhạc từ SoundCloud hoặc chọn file nhạc offline trong máy, có shuffle, repeat và phòng chat chung kiểu Yahoo Messenger. Tên khác: music player, vinyl visualizer." />
   <style>
     :root {
       --neon-pink: #ff2e88;
@@ -1983,16 +1982,12 @@
 
     audio.addEventListener('ended', handleSongEnded);
 
-
-      // ===== Phòng chat chung (Realtime qua Firebase Database) =====
-    firebase.initializeApp({
-      databaseURL: "https://chai65chatnew-default-rtdb.asia-southeast1.firebasedatabase.app/"
-    });
-    const fbDb = firebase.database();
-    const fbEventsRef = fbDb.ref('chat_events');
-    const fbOnlineRef = fbDb.ref('chat_online');
-    let fbListener = null;
-
+    // ===== Phòng chat chung (realtime qua Firebase Realtime Database) =====
+    // Dán URL database của bạn vào đây (lấy ở Firebase Console > Realtime Database), ví dụ:
+    // https://ten-du-an-default-rtdb.asia-southeast1.firebasedatabase.app
+    const FIREBASE_DB_URL = 'https://chai65chatnew-default-rtdb.asia-southeast1.firebasedatabase.app/';
+    const CHAT_URL = FIREBASE_DB_URL.replace(/\/+$/, '') + '/chat';
+    const CHAT_WINDOW_MS = 20 * 60 * 1000; // chỉ tải lại tin trong 20 phút gần nhất
     const chatBtn = document.getElementById('chatBtn');
     const chatPanel = document.getElementById('chatPanel');
     const chatLog = document.getElementById('chatLog');
@@ -2006,6 +2001,7 @@
     const nickPalette = ['#ff85b8', '#67e8f9', '#fde047', '#c4b5fd', '#86efac', '#fdba74', '#f9a8d4', '#7dd3fc'];
     const chatSeen = new Set();
     const chatUsers = new Map();
+    let chatES = null;
     let chatBeat = null;
     let chatOpenedAt = 0;
     let chatLastSend = 0;
@@ -2017,6 +2013,7 @@
     lsSet('chai65-chat-id', myId);
     let myNick = lsGet('chai65-chat-nick') || ('Khách' + (100 + Math.floor(Math.random() * 900)));
     chatNick.value = myNick;
+
 
     // ===== Admin / đuổi người / emoticon Yahoo! / danh sách online =====
     const ADMIN_CHECK = 'a0013ad843588f588cc8f4cdb15abea09858c2c56c1d3e62951e1f794ac377cf';
@@ -2064,6 +2061,7 @@
       if (saved && sha256(saved) === ADMIN_CHECK) adminToken = saved;
     }
 
+    // Bộ emoticon Yahoo! Messenger (dùng emoji Unicode tương ứng)
     const EMO_RAW = String.raw`:) 🙂 :( 🙁 ;) 😉 :D 😃 ;;) 🥰 >:D< 🤗 :-/ 😕 :x 😍 :"> 😳 :P 😛 :-* 😘 =(( 💔 :-O 😮 X( 😠 :> 😏 B-) 😎 :-S 😟 #:-S 😅 >:) 😈 :(( 😭 :)) 😆 :| 😐 /:) 🤨 =)) 🤣 O:-) 😇 :-B 🤓 =; ✋ I-) 😴 8-| 🙄 L-) 😞 :-& 🤢 :-$ 🤐 [-( 😶 :O) 🤡 8-} 🤪 <:-P 🥳 (:| 🥱 =P~ 🤤 :-? 🤔 #-o 🤦 =D> 👏 :-SS 😬 @-) 😵‍💫 :^o 🤥 :-w ⌛ :-< 😔 >:P 😝 <):) 🤠 :@) 🐷 3:-O 🐮 :(|) 🐵 ~:> 🐔 @};- 🌹 %%- 🍀 **== 🚩 (~~) 🎃 ~O) ☕ *-:) 💡 8-X 💀 =:) 🐛 >-) 👽 :-L 😤 [-O< 🙏 $-) 🤑 :-" 😗 b-( 🤕 :)>- ✌️ [-X 🙅 \:D/ 💃 >:/ 💪 ;)) 🤭 o-> 👦 o=> 🧑 o-+ 👧 (%) ☯️ :-@ 🗣️ ^:)^ 🙇 :-j 😁 (*) ⭐ :)] 📞 :-c 🤙 ~X( 😖 :-h 👋 :-t ⏱️ 8-> 😌 :-?? 🤷 %-( 🙉 :o3 🥺 X_X 🙈 :!! ⏩ \m/ 🤘 :-q 👎 :-bd 👍 ^#(^ 🫣 :bz 🐝 :ar! 🏴‍☠️ [..] 🤖`.split(' ');
     const EMO_LIST = [], EMO_MAP = {};
     for (let i = 0; i + 1 < EMO_RAW.length; i += 2) { EMO_LIST.push([EMO_RAW[i], EMO_RAW[i + 1]]); EMO_MAP[EMO_RAW[i].toLowerCase()] = EMO_RAW[i + 1]; }
@@ -2133,11 +2131,12 @@
     function updateAdminUI() {
       adminTag.hidden = !adminToken;
       const me = chatUsers.get(myId); if (me) me.ad = !!adminToken;
-      if (chatBeat) fbOnlineRef.child(myId).update({ n: myNick, t: Date.now(), ad: !!adminToken }).catch(() => {});
+      if (chatBeat) chatSend({ t: 'presence' }).catch(() => {});
       lastUserSig = '';
       updateOnline();
     }
 
+    // Trả về true nếu là lệnh (không gửi lên phòng chat)
     function handleCommand(text) {
       const parts = text.split(/\s+/), cmd = parts[0].toLowerCase(), arg = parts.slice(1).join(' ');
       if (cmd === '/admin') {
@@ -2164,9 +2163,11 @@
       return false;
     }
 
+
+    // ===== Tên duy nhất, chat riêng, menu người online =====
     const chatTabs = document.getElementById('chatTabs');
     let activeChat = 'room';
-    const pmPeers = new Map();
+    const pmPeers = new Map(); // id -> { n, log, unread }
 
     function activeLog() { const pe = pmPeers.get(activeChat); return pe ? pe.log : chatLog; }
     function sysHere(t) { chatSystem(t, activeLog()); }
@@ -2176,6 +2177,7 @@
       return onlineList().some(u => u.id !== myId && u.n.toLowerCase() === q);
     }
 
+    // Trùng tên với người đã vào phòng trước -> tự đổi tên (người vào sau phải đổi)
     function resolveDupNick() {
       const q = myNick.toLowerCase();
       if (!onlineList().some(u => u.id !== myId && u.n.toLowerCase() === q && u.id < myId)) return false;
@@ -2183,299 +2185,337 @@
       do { n = myNick.slice(0, 12) + Math.floor(100 + Math.random() * 900); } while (nickTaken(n));
       myNick = n; chatNick.value = n; lsSet('chai65-chat-nick', n);
       chatUsers.set(myId, { n, t: Date.now(), ad: !!adminToken });
-      fbOnlineRef.child(myId).update({ n, t: Date.now(), ad: !!adminToken }).catch(() => {});
-showToast(`Tên đã có người dùng, bạn được đổi thành "${n}"`);
-return true;
-}
-function sendOut(m) {
-const pe = pmPeers.get(activeChat);
-if (!pe) return chatSend({ t: 'msg', m });
-return chatSend({ t: 'pm', to: activeChat, tn: pe.n, m });
-}
-function renderTabs() {
-chatTabs.hidden = pmPeers.size === 0;
-chatTabs.innerHTML = '';
-const online = new Set(onlineList().map(u => u.id));
-const mk = (id, label, pe) => {
-const b = document.createElement('button');
-b.type = 'button';
-b.className = 'ct-tab' + (id === activeChat ? ' active' : '') + (pe && !online.has(id) ? ' off' : '');
-const n = document.createElement('span'); n.className = 'ct-n'; n.textContent = label; b.append(n);
-if (pe && pe.unread) { const g = document.createElement('span'); g.className = 'ct-badge'; g.textContent = pe.unread; b.append(g); }
-if (pe) {
-const x = document.createElement('span'); x.className = 'ct-x'; x.textContent = '✕'; x.title = 'Đóng';
-x.addEventListener('click', ev => { ev.stopPropagation(); closePM(id); });
-b.append(x);
-}
-b.addEventListener('click', () => switchChat(id));
-chatTabs.append(b);
-};
-mk('room', '🌐 Phòng chung', null);
-pmPeers.forEach((pe, id) => { const u = chatUsers.get(id); if (u) pe.n = u.n; mk(id, '💬 ' + pe.n, pe); });
-}
-function switchChat(id) {
-if (id !== 'room' && !pmPeers.has(id)) id = 'room';
-activeChat = id;
-chatLog.hidden = id !== 'room';
-pmPeers.forEach((pe, k) => { pe.log.hidden = k !== id; });
-const pe = pmPeers.get(id);
-if (pe) pe.unread = 0;
-chatInput.placeholder = pe ? 'Nhắn riêng cho ' + pe.n + '...' : 'Nhập tin nhắn...';
-renderTabs();
-const lg = activeLog(); lg.scrollTop = lg.scrollHeight;
-chatInput.focus();
-}
-function ensurePeer(id, name) {
-let pe = pmPeers.get(id);
-if (!pe) {
-const log = document.createElement('div');
-log.className = 'chat-log'; log.hidden = true;
-chatLog.after(log);
-pe = { n: name, log, unread: 0 };
-pmPeers.set(id, pe);
-chatSystem('Chat riêng với ' + name + ' (người khác trong phòng không thấy cuộc trò chuyện này).', log);
-}
-return pe;
-}
-function openPM(id, name) { ensurePeer(id, name); switchChat(id); }
-function closePM(id) {
-const pe = pmPeers.get(id);
-if (!pe) return;
-pe.log.remove(); pmPeers.delete(id);
-if (activeChat === id) switchChat('room'); else renderTabs();
-}
-function handlePM(p, uid, uname, tMs, live, d) {
-if (d.id && chatSeen.has(d.id)) return;
-if (d.id) chatSeen.add(d.id);
-const to = String(p.to || '').slice(0, 40);
-if (uid !== myId && to !== myId) return;
-const m = String(p.m || '').slice(0, 300);
-if (!m.trim()) return;
-chatUsers.set(uid, { n: uname, t: tMs, ad: !!p.ad });
-const mine = uid === myId, peer = mine ? to : uid;
-if (!peer || peer === myId) return;
-const pe = ensurePeer(peer, mine ? String(p.tn || '?').slice(0, 16) : uname);
-chatMessage({ id: uid, u: uname, m, ad: !!p.ad }, tMs, pe.log);
-if (!mine && live && activeChat !== peer) { pe.unread++; showToast(`💬 ${uname}: ${m.slice(0, 40)}); }
-renderTabs();
-}
-function closeUserMenu() { const m = chatPanel.querySelector('.u-menu'); if (m) m.remove(); }
-function showUserMenu(id, name, row) {
-closeUserMenu();
-const menu = document.createElement('div'); menu.className = 'u-menu';
-const t = document.createElement('div'); t.className = 'um-name'; t.textContent = name; menu.append(t);
-const add = (label, cls, fn) => {
-const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label;
-b.addEventListener('click', () => { closeUserMenu(); fn(); });
-menu.append(b);
-};
-add('💬 Chat riêng', '', () => openPM(id, name));
-if (adminToken) add('🚫 Đuổi', 'um-kick', () => kickUser(id, name, true));
-chatPanel.append(menu);
-const pr = chatPanel.getBoundingClientRect(), rr = row.getBoundingClientRect();
-menu.style.left = Math.max(4, rr.left - pr.left - menu.offsetWidth - 4) + 'px';
-menu.style.top = Math.min(Math.max(4, rr.top - pr.top), pr.height - menu.offsetHeight - 4) + 'px';
-}
-document.addEventListener('click', e => { if (!e.target.closest('.u-menu') && !e.target.closest('.u-item')) closeUserMenu(); });
-function nickColor(name) {
-let h = 0;
-for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-return nickPalette[h % nickPalette.length];
-}
-function chatSend(obj) {
-obj.id = myId;
-obj.u = myNick;
-obj.time = firebase.database.ServerValue.TIMESTAMP;
-if (adminToken) obj.ad = 1;
-return fbEventsRef.push(obj);
-}
-function setChatStatus(state) {
-chatDot.className = 'chat-dot' + (state ? ' ' + state : '');
-}
-function updateOnline() {
-if (playerContainer.classList.contains('chat-open')) resolveDupNick();
-const list = onlineList();
-chatOnline.textContent =` ${list.length} online`;
-if (!playerContainer.classList.contains('chat-open')) return;
-const sig = list.map(u => u.id + ':' + u.n + (u.ad ? '*' : '')).join('|');
-if (sig === lastUserSig) return;
-lastUserSig = sig;
-usersEl.innerHTML = '';
-list.forEach(u => {
-const row = document.createElement('div');
-row.className = 'u-item' + (u.id === myId ? ' me' : '');
-const dot = document.createElement('span'); dot.className = 'u-dot';
-const wrap = document.createElement('span'); wrap.className = 'u-wrap';
-const nm = document.createElement('span'); nm.className = 'u-name'; nm.textContent = u.n; nm.title = u.n;
-wrap.append(nm); row.append(dot);
-if (u.ad) { const cr = document.createElement('span'); cr.className = 'u-crown'; cr.textContent = '👑'; cr.title = 'Admin'; row.append(cr); }
-row.append(wrap);
-if (u.id !== myId) row.addEventListener('click', () => showUserMenu(u.id, u.n, row));
-usersEl.append(row);
-});
-renderTabs();
-requestAnimationFrame(() => usersEl.querySelectorAll('.u-name').forEach(nm => {
-const d = nm.scrollWidth - nm.parentElement.clientWidth;
-if (d > 2) { nm.style.setProperty('--d', d + 'px'); nm.style.animationDuration = (d / 18 + 4) + 's'; nm.classList.add('scroll'); }
-}));
-}
-function chatAppend(el, log) {
-log = log || chatLog;
-const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
-log.appendChild(el);
-while (log.children.length > 200) log.removeChild(log.firstChild);
-if (nearBottom) log.scrollTop = log.scrollHeight;
-}
-function chatSystem(text, log) {
-const d = document.createElement('div');
-d.className = 'chat-msg sys';
-d.textContent = text;
-chatAppend(d, log);
-}
-function chatMessage(p, tMs, log) {
-const d = document.createElement('div');
-d.className = 'chat-msg' + (p.id === myId ? ' me' : '');
-const t = new Date(tMs);
-const time = document.createElement('span');
-time.className = 'c-time';
-time.textContent =` ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
-const nick = document.createElement('span');
-nick.className = 'c-nick';
-nick.style.color = nickColor(p.u || '?');
-nick.textContent = (p.ad ? '👑 ' : '') + (p.u || '?') + ':';
-const text = document.createElement('span');
-text.className = 'c-text';
-richText(text, p.m);
-d.append(time, nick, text);
-chatAppend(d, log);
-}
-function handleChatEvent(snap) {
-const id = snap.key;
-const p = snap.val();
-if (!p || typeof p !== 'object') return;
-const tMs = p.time || Date.now();
-const live = tMs >= chatOpenedAt - 3000;
-const uid = String(p.id || '').slice(0, 40);
-const uname = String(p.u || '').slice(0, 16);
-if (!uid || !uname) return;
-if (p.t === 'kick') { handleKick(p, tMs, live); return; }
-if ((kickedUntil.get(uid) || 0) > tMs) return;
-if (p.t === 'pm') { handlePM(p, uid, uname, tMs, live, { id }); updateOnline(); return; }
-if (p.t === 'msg') {
-if (chatSeen.has(id)) return;
-chatSeen.add(id);
-const m = String(p.m || '').slice(0, 300);
-if (!m.trim()) return;
-chatMessage({ id: uid, u: uname, m, ad: !!p.ad }, tMs);
-} else if (p.t === 'join' && live && uid !== myId) {
-chatSystem(`${uname} vào phòng`);
-} else if (p.t === 'leave' && live && uid !== myId) {
-chatSystem(`${uname} đã rời phòng`);
-}
-updateOnline();
-}
-function chatConnect() {
-if (fbListener) return;
-chatOpenedAt = Date.now();
-setChatStatus('');
-const myPresenceRef = fbOnlineRef.child(myId);
-fbDb.ref('.info/connected').on('value', (snap) => {
-if (snap.val() === true) {
-setChatStatus('on');
-myPresenceRef.onDisconnect().remove();
-myPresenceRef.set({ n: myNick, t: Date.now(), ad: !!adminToken });
-} else {
-setChatStatus('err');
-}
-});
-fbOnlineRef.on('value', (snap) => {
-chatUsers.clear();
-snap.forEach((child) => {
-const u = child.val();
-if (u && u.n) {
-chatUsers.set(child.key, { n: u.n, t: Date.now(), ad: !!u.ad });
-}
-});
-updateOnline();
-});
-fbListener = fbEventsRef.limitToLast(60).on('child_added', handleChatEvent);
-}
-function chatDisconnect() {
-if (fbListener) {
-fbEventsRef.off('child_added', fbListener);
-fbListener = null;
-}
-fbOnlineRef.off();
-fbDb.ref('.info/connected').off();
-fbOnlineRef.child(myId).remove().catch(() => {});
-setChatStatus('');
-}
-function openChat() {
-const left = banUntil() - Date.now();
-if (left > 0) { showToast(`Bạn đang bị cấm vào phòng chat thêm ${Math.ceil(left / 60000)} phút`); return; }
-playerContainer.classList.add('chat-open');
-chatBtn.classList.add('active');
-if (!chatLog.children.length) chatSystem('Chào mừng đến phòng chat chung! Mọi người trong phòng đều thấy tin nhắn của bạn.');
-chatUsers.set(myId, { n: myNick, t: Date.now(), ad: !!adminToken });
-updateAdminUI();
-chatConnect();
-chatSend({ t: 'join' }).catch(() => setChatStatus('err'));
-chatBeat = setInterval(() => {
-fbOnlineRef.child(myId).update({ n: myNick, t: Date.now(), ad: !!adminToken }).catch(() => {});
-updateOnline();
-}, 30000);
-chatPanel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-setTimeout(() => { chatLog.scrollTop = chatLog.scrollHeight; }, 400);
-}
-function closeChat() {
-playerContainer.classList.remove('chat-open');
-lastUserSig = ''; emoPanel.hidden = true; closeUserMenu();
-chatBtn.classList.remove('active');
-clearInterval(chatBeat);
-chatBeat = null;
-chatSend({ t: 'leave' }).catch(() => {});
-chatDisconnect();
-}
-chatBtn.addEventListener('click', () => {
-if (playerContainer.classList.contains('chat-open')) closeChat();
-else openChat();
-});
-chatNick.addEventListener('change', () => {
-const v = chatNick.value.replace(/\s+/g, ' ').trim().slice(0, 16);
-if (!v) { chatNick.value = myNick; return; }
-if (nickTaken(v)) { chatNick.value = myNick; showToast('Tên "' + v + '" đã có người dùng, hãy chọn tên khác'); return; }
-myNick = v;
-chatNick.value = v;
-lsSet('chai65-chat-nick', v);
-if (chatBeat) fbOnlineRef.child(myId).update({ n: v, t: Date.now() }).catch(() => {});
-showToast('Đã đổi tên hiển thị: ' + v);
-});
-chatForm.addEventListener('submit', (e) => {
-e.preventDefault();
-const text = chatInput.value.trim();
-if (!text) return;
-if (text.charAt(0) === '/' && handleCommand(text)) { chatInput.value = ''; return; }
-if (banUntil() > Date.now()) { showToast('Bạn đang bị cấm chat'); return; }
-emoPanel.hidden = true;
-const now = Date.now();
-if (now - chatLastSend < 1000) { showToast('Gửi chậm một chút nhé!'); return; }
-chatLastSend = now;
-chatInput.value = '';
-sendOut(text.slice(0, 300)).catch(() => {
-setChatStatus('err');
-showToast('Không gửi được tin nhắn, kiểm tra kết nối mạng');
-});
-});
-window.addEventListener('pagehide', () => {
-if (chatBeat) {
-fbOnlineRef.child(myId).remove();
-}
-});
-setInterval(updateOnline, 15000);
-window.addEventListener('resize', () => { lastUserSig = ''; updateOnline(); });
-updateModeUI();
-renderVisualizer();
-loadSavedTracks();
-    </script>
+      chatSend({ t: 'presence' }).catch(() => {});
+      showToast(`Tên đã có người dùng, bạn được đổi thành "${n}"`);
+      return true;
+    }
+
+    function sendOut(m) {
+      const pe = pmPeers.get(activeChat);
+      if (!pe) return chatSend({ t: 'msg', m });
+      return chatSend({ t: 'pm', to: activeChat, tn: pe.n, m });
+    }
+
+    function renderTabs() {
+      chatTabs.hidden = pmPeers.size === 0;
+      chatTabs.innerHTML = '';
+      const online = new Set(onlineList().map(u => u.id));
+      const mk = (id, label, pe) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ct-tab' + (id === activeChat ? ' active' : '') + (pe && !online.has(id) ? ' off' : '');
+        const n = document.createElement('span'); n.className = 'ct-n'; n.textContent = label; b.append(n);
+        if (pe && pe.unread) { const g = document.createElement('span'); g.className = 'ct-badge'; g.textContent = pe.unread; b.append(g); }
+        if (pe) {
+          const x = document.createElement('span'); x.className = 'ct-x'; x.textContent = '✕'; x.title = 'Đóng';
+          x.addEventListener('click', ev => { ev.stopPropagation(); closePM(id); });
+          b.append(x);
+        }
+        b.addEventListener('click', () => switchChat(id));
+        chatTabs.append(b);
+      };
+      mk('room', '🌐 Phòng chung', null);
+      pmPeers.forEach((pe, id) => { const u = chatUsers.get(id); if (u) pe.n = u.n; mk(id, '💬 ' + pe.n, pe); });
+    }
+
+    function switchChat(id) {
+      if (id !== 'room' && !pmPeers.has(id)) id = 'room';
+      activeChat = id;
+      chatLog.hidden = id !== 'room';
+      pmPeers.forEach((pe, k) => { pe.log.hidden = k !== id; });
+      const pe = pmPeers.get(id);
+      if (pe) pe.unread = 0;
+      chatInput.placeholder = pe ? 'Nhắn riêng cho ' + pe.n + '...' : 'Nhập tin nhắn...';
+      renderTabs();
+      const lg = activeLog(); lg.scrollTop = lg.scrollHeight;
+      chatInput.focus();
+    }
+
+    function ensurePeer(id, name) {
+      let pe = pmPeers.get(id);
+      if (!pe) {
+        const log = document.createElement('div');
+        log.className = 'chat-log'; log.hidden = true;
+        chatLog.after(log);
+        pe = { n: name, log, unread: 0 };
+        pmPeers.set(id, pe);
+        chatSystem('Chat riêng với ' + name + ' (người khác trong phòng không thấy cuộc trò chuyện này).', log);
+      }
+      return pe;
+    }
+
+    function openPM(id, name) { ensurePeer(id, name); switchChat(id); }
+
+    function closePM(id) {
+      const pe = pmPeers.get(id);
+      if (!pe) return;
+      pe.log.remove(); pmPeers.delete(id);
+      if (activeChat === id) switchChat('room'); else renderTabs();
+    }
+
+    function handlePM(p, uid, uname, tMs, live, d) {
+      if (d.id && chatSeen.has(d.id)) return;
+      if (d.id) chatSeen.add(d.id);
+      const to = String(p.to || '').slice(0, 40);
+      if (uid !== myId && to !== myId) return;
+      const m = String(p.m || '').slice(0, 300);
+      if (!m.trim()) return;
+      chatUsers.set(uid, { n: uname, t: tMs, ad: !!p.ad });
+      const mine = uid === myId, peer = mine ? to : uid;
+      if (!peer || peer === myId) return;
+      const pe = ensurePeer(peer, mine ? String(p.tn || '?').slice(0, 16) : uname);
+      chatMessage({ id: uid, u: uname, m, ad: !!p.ad }, tMs, pe.log);
+      if (!mine && live && activeChat !== peer) { pe.unread++; showToast(`💬 ${uname}: ${m.slice(0, 40)}`); }
+      renderTabs();
+    }
+
+    function closeUserMenu() { const m = chatPanel.querySelector('.u-menu'); if (m) m.remove(); }
+
+    // Bấm vào tên người online -> menu: Chat riêng / Đuổi (admin)
+    function showUserMenu(id, name, row) {
+      closeUserMenu();
+      const menu = document.createElement('div'); menu.className = 'u-menu';
+      const t = document.createElement('div'); t.className = 'um-name'; t.textContent = name; menu.append(t);
+      const add = (label, cls, fn) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label;
+        b.addEventListener('click', () => { closeUserMenu(); fn(); });
+        menu.append(b);
+      };
+      add('💬 Chat riêng', '', () => openPM(id, name));
+      if (adminToken) add('🚫 Đuổi', 'um-kick', () => kickUser(id, name, true));
+      chatPanel.append(menu);
+      const pr = chatPanel.getBoundingClientRect(), rr = row.getBoundingClientRect();
+      menu.style.left = Math.max(4, rr.left - pr.left - menu.offsetWidth - 4) + 'px';
+      menu.style.top = Math.min(Math.max(4, rr.top - pr.top), pr.height - menu.offsetHeight - 4) + 'px';
+    }
+    document.addEventListener('click', e => { if (!e.target.closest('.u-menu') && !e.target.closest('.u-item')) closeUserMenu(); });
+
+    function nickColor(name) {
+      let h = 0;
+      for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+      return nickPalette[h % nickPalette.length];
+    }
+
+    function chatSend(obj) {
+      obj.id = myId;
+      obj.u = myNick;
+      if (adminToken) obj.ad = 1;
+      obj.ts = { '.sv': 'timestamp' }; // giờ máy chủ Firebase
+      // join/presence/leave ghi đè lên một khóa riêng của mỗi người để database không phình ra
+      const isState = obj.t === 'join' || obj.t === 'presence' || obj.t === 'leave';
+      const url = isState ? `${CHAT_URL}/s_${myId}.json` : `${CHAT_URL}.json`;
+      return fetch(url, { method: isState ? 'PUT' : 'POST', body: JSON.stringify(obj) })
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r; });
+    }
+
+    function setChatStatus(state) {
+      chatDot.className = 'chat-dot' + (state ? ' ' + state : '');
+    }
+
+    function updateOnline() {
+      if (playerContainer.classList.contains('chat-open')) resolveDupNick();
+      const list = onlineList();
+      chatOnline.textContent = `${list.length} online`;
+      if (!playerContainer.classList.contains('chat-open')) return;
+      const sig = list.map(u => u.id + ':' + u.n + (u.ad ? '*' : '')).join('|');
+      if (sig === lastUserSig) return;
+      lastUserSig = sig;
+      usersEl.innerHTML = '';
+      list.forEach(u => {
+        const row = document.createElement('div');
+        row.className = 'u-item' + (u.id === myId ? ' me' : '');
+        const dot = document.createElement('span'); dot.className = 'u-dot';
+        const wrap = document.createElement('span'); wrap.className = 'u-wrap';
+        const nm = document.createElement('span'); nm.className = 'u-name'; nm.textContent = u.n; nm.title = u.n;
+        wrap.append(nm); row.append(dot);
+        if (u.ad) { const cr = document.createElement('span'); cr.className = 'u-crown'; cr.textContent = '👑'; cr.title = 'Admin'; row.append(cr); }
+        row.append(wrap);
+        if (u.id !== myId) row.addEventListener('click', () => showUserMenu(u.id, u.n, row));
+        usersEl.append(row);
+      });
+      renderTabs();
+      requestAnimationFrame(() => usersEl.querySelectorAll('.u-name').forEach(nm => {
+        const d = nm.scrollWidth - nm.parentElement.clientWidth;
+        if (d > 2) { nm.style.setProperty('--d', d + 'px'); nm.style.animationDuration = (d / 18 + 4) + 's'; nm.classList.add('scroll'); }
+      }));
+    }
+
+    function chatAppend(el, log) {
+      log = log || chatLog;
+      const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+      log.appendChild(el);
+      while (log.children.length > 200) log.removeChild(log.firstChild);
+      if (nearBottom) log.scrollTop = log.scrollHeight;
+    }
+
+    function chatSystem(text, log) {
+      const d = document.createElement('div');
+      d.className = 'chat-msg sys';
+      d.textContent = text;
+      chatAppend(d, log);
+    }
+
+    function chatMessage(p, tMs, log) {
+      const d = document.createElement('div');
+      d.className = 'chat-msg' + (p.id === myId ? ' me' : '');
+      const t = new Date(tMs);
+      const time = document.createElement('span');
+      time.className = 'c-time';
+      time.textContent = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+      const nick = document.createElement('span');
+      nick.className = 'c-nick';
+      nick.style.color = nickColor(p.u || '?');
+      nick.textContent = (p.ad ? '👑 ' : '') + (p.u || '?') + ':';
+      const text = document.createElement('span');
+      text.className = 'c-text';
+      richText(text, p.m);
+      d.append(time, nick, text);
+      chatAppend(d, log);
+    }
+
+    function handleChatEvent(ev) {
+      let d, p;
+      try { d = JSON.parse(ev.data); } catch (e) { return; }
+      if (!d || (d.event && d.event !== 'message')) return;
+      try { p = JSON.parse(d.message); } catch (e) { return; }
+      if (!p || typeof p !== 'object') return;
+
+      const tMs = (d.time || Math.floor(Date.now() / 1000)) * 1000;
+      const live = tMs >= chatOpenedAt - 3000;
+      const uid = String(p.id || '').slice(0, 40);
+      const uname = String(p.u || '').slice(0, 16);
+      if (!uid || !uname) return;
+      if (p.t === 'kick') { handleKick(p, tMs, live); return; }
+      if ((kickedUntil.get(uid) || 0) > tMs) return;
+      if (p.t === 'pm') { handlePM(p, uid, uname, tMs, live, d); updateOnline(); return; }
+
+      if (p.t === 'msg') {
+        if (d.id && chatSeen.has(d.id)) return;
+        if (d.id) chatSeen.add(d.id);
+        const m = String(p.m || '').slice(0, 300);
+        if (!m.trim()) return;
+        chatUsers.set(uid, { n: uname, t: tMs, ad: !!p.ad });
+        chatMessage({ id: uid, u: uname, m, ad: !!p.ad }, tMs);
+      } else if (p.t === 'presence' || p.t === 'join') {
+        const isNew = !chatUsers.has(uid) || chatUsers.get(uid).t < Date.now() - 100000;
+        chatUsers.set(uid, { n: uname, t: tMs, ad: !!p.ad });
+        if (p.t === 'join' && live && uid !== myId && isNew) chatSystem(`${uname} vào phòng`);
+      } else if (p.t === 'leave') {
+        chatUsers.delete(uid);
+        if (live && uid !== myId) chatSystem(`${uname} đã rời phòng`);
+      }
+      updateOnline();
+    }
+
+    function chatConnect() {
+      if (chatES) return;
+      chatOpenedAt = Date.now();
+      setChatStatus('');
+      const since = chatOpenedAt - CHAT_WINDOW_MS;
+      chatES = new EventSource(`${CHAT_URL}.json?orderBy=%22ts%22&startAt=${since}`);
+      chatES.onopen = () => setChatStatus('on');
+      chatES.onerror = () => setChatStatus('err');
+      const onFirebase = (e) => {
+        let ev;
+        try { ev = JSON.parse(e.data); } catch (err) { return; }
+        if (!ev || typeof ev.path !== 'string') return;
+        const items = [];
+        if (ev.path === '/') {
+          if (ev.data && typeof ev.data === 'object') Object.keys(ev.data).forEach(k => items.push([k, ev.data[k]]));
+        } else {
+          const parts = ev.path.split('/').filter(Boolean);
+          if (parts.length === 1 && ev.data && typeof ev.data === 'object') items.push([parts[0], ev.data]);
+        }
+        items
+          .filter(([, m]) => m && typeof m === 'object' && typeof m.ts === 'number')
+          .sort((a, b) => a[1].ts - b[1].ts)
+          .forEach(([key, m]) => {
+            handleChatEvent({ data: JSON.stringify({ event: 'message', id: key, time: m.ts / 1000, message: JSON.stringify(m) }) });
+          });
+      };
+      chatES.addEventListener('put', onFirebase);
+      chatES.addEventListener('patch', onFirebase);
+      chatES.addEventListener('cancel', () => setChatStatus('err'));
+    }
+
+    function chatDisconnect() {
+      if (chatES) { chatES.close(); chatES = null; }
+      setChatStatus('');
+    }
+
+    function openChat() {
+      const left = banUntil() - Date.now();
+      if (left > 0) { showToast(`Bạn đang bị cấm vào phòng chat thêm ${Math.ceil(left / 60000)} phút`); return; }
+      playerContainer.classList.add('chat-open');
+      chatBtn.classList.add('active');
+      if (!chatLog.children.length) chatSystem('Chào mừng đến phòng chat chung! Mọi người trong phòng đều thấy tin nhắn của bạn.');
+      chatUsers.set(myId, { n: myNick, t: Date.now(), ad: !!adminToken });
+      updateAdminUI();
+      chatConnect();
+      chatSend({ t: 'join' }).catch(() => setChatStatus('err'));
+      chatBeat = setInterval(() => { chatSend({ t: 'presence' }).catch(() => {}); updateOnline(); }, 40000);
+      chatPanel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      setTimeout(() => { chatLog.scrollTop = chatLog.scrollHeight; }, 400);
+    }
+
+    function closeChat() {
+      playerContainer.classList.remove('chat-open');
+      lastUserSig = ''; emoPanel.hidden = true; closeUserMenu();
+      chatBtn.classList.remove('active');
+      clearInterval(chatBeat);
+      chatBeat = null;
+      chatSend({ t: 'leave' }).catch(() => {});
+      chatDisconnect();
+    }
+
+    chatBtn.addEventListener('click', () => {
+      if (playerContainer.classList.contains('chat-open')) closeChat();
+      else openChat();
+    });
+
+    chatNick.addEventListener('change', () => {
+      const v = chatNick.value.replace(/\s+/g, ' ').trim().slice(0, 16);
+      if (!v) { chatNick.value = myNick; return; }
+      if (nickTaken(v)) { chatNick.value = myNick; showToast('Tên "' + v + '" đã có người dùng, hãy chọn tên khác'); return; }
+      myNick = v;
+      chatNick.value = v;
+      lsSet('chai65-chat-nick', v);
+      if (chatBeat) chatSend({ t: 'presence' }).catch(() => {});
+      showToast('Đã đổi tên hiển thị: ' + v);
+    });
+
+    chatForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = chatInput.value.trim();
+      if (!text) return;
+      if (text.charAt(0) === '/' && handleCommand(text)) { chatInput.value = ''; return; }
+      if (banUntil() > Date.now()) { showToast('Bạn đang bị cấm chat'); return; }
+      emoPanel.hidden = true;
+      const now = Date.now();
+      if (now - chatLastSend < 1000) { showToast('Gửi chậm một chút nhé!'); return; }
+      chatLastSend = now;
+      chatInput.value = '';
+      sendOut(text.slice(0, 300)).catch(() => {
+        setChatStatus('err');
+        showToast('Không gửi được tin nhắn, kiểm tra kết nối mạng');
+      });
+    });
+
+    window.addEventListener('pagehide', () => {
+      if (chatBeat) {
+        fetch(`${CHAT_URL}/s_${myId}.json`, {
+          method: 'PUT', keepalive: true,
+          body: JSON.stringify({ t: 'leave', id: myId, u: myNick, ts: { '.sv': 'timestamp' } })
+        }).catch(() => {});
+      }
+    });
+
+    setInterval(updateOnline, 15000);
+    window.addEventListener('resize', () => { lastUserSig = ''; updateOnline(); });
+
+    updateModeUI();
+    renderVisualizer();
+    loadSavedTracks();
+  </script>
 </body>
 </html>
