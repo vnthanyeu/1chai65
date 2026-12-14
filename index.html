@@ -2184,7 +2184,7 @@
       myNick = n; chatNick.value = n; lsSet('chai65-chat-nick', n);
       chatUsers.set(myId, { n, t: Date.now(), ad: !!adminToken });
       fbOnlineRef.child(myId).update({ n, t: Date.now(), ad: !!adminToken }).catch(() => {});
-showToast(Tên đã có người dùng, bạn được đổi thành "${n}");
+showToast(`Tên đã có người dùng, bạn được đổi thành "${n}"`);
 return true;
 }
 function sendOut(m) {
