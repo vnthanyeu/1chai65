@@ -1,9 +1,10 @@
-name: Build Android APK
-
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -26,18 +27,19 @@ jobs:
           cp index.html www/
           printf '{"name":"app-motchai65","version":"1.0.0"}\n' > package.json
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          printf '{"appId":"com.vnthanyeu.motchai65","appName":"1chai65","webDir":"www","server":{"androidScheme":"https"}}\n' > capacitor.config.json
+          printf '{"appId":"com.vnthanyeu.motchai65","appName":"1chai65","webDir":"www"}\n' > capacitor.config.json
           npx cap add android
           sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET" \/>\n    <application/' android/app/src/main/AndroidManifest.xml
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+          mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/1chai65.apk
 
       - name: Upload APK to Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           name: "1chai65 APK"
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+          files: android/app/build/outputs/apk/debug/1chai65.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
