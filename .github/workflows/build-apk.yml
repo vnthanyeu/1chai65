@@ -41,5 +41,6 @@ jobs:
           tag_name: latest
           name: "1chai65 APK"
           files: android/app/build/outputs/apk/debug/1chai65.apk
+          overwrite_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
